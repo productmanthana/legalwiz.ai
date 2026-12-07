@@ -311,7 +311,11 @@ export function renderPdf(m: ReportModel): Promise<Buffer> {
     const range = doc.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
+      // Writing below the bottom margin makes pdfkit start a new page; lift it for the footer.
+      const bottom = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0;
       doc.font("Helvetica").fontSize(7).fillColor("#777").text(`FINTRACE — not an official government form — page ${i + 1} of ${range.count}`, 36, doc.page.height - 30, { width, align: "center", lineBreak: false });
+      doc.page.margins.bottom = bottom;
     }
     doc.end();
   });

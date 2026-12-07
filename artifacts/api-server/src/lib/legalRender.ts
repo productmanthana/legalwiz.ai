@@ -15,12 +15,6 @@ import {
 } from "docx";
 import type { LegalBlock, LegalDoc } from "./legalDraft";
 
-/**
- * Renders the standard-format legal document produced by legalDraft.ts.
- * A4 portrait, one-inch margins, Times (serif) throughout, 1.5 line spacing and
- * justified text — the layout used for filings, notices and chamber notes.
- */
-
 const M = 72; // one inch
 const W = 595.28 - M * 2; // A4 width less margins
 const BODY = 11;
@@ -42,12 +36,43 @@ function shares(columns: string[], rows: string[][]): number[] {
   return w.map((x) => x / sum);
 }
 
-export function renderLegalPdf(d: LegalDoc): Promise<Buffer> {
+/**
+ * Spacing profile: the normal filing layout, and a tighter one used only to pull a lone
+ * signature page back onto the page its content belongs to.
+ */
+type Profile = {
+  top: number;
+  bottom: number;
+  lead: number;
+  paraGap: number;
+  itemGap: number;
+  headBefore: number;
+  headAfter: number;
+  closeBefore: number;
+  closeDate: number;
+  closeSign: number;
+  closeNote: number;
+};
+
+const NORMAL: Profile = {
+  top: 60, bottom: 64, lead: LEAD, paraGap: 0.55, itemGap: 0.4, headBefore: 0.4, headAfter: 0.35,
+  closeBefore: 1.2, closeDate: 1.6, closeSign: 2.6, closeNote: 1.4,
+};
+const COMPACT: Profile = {
+  top: 48, bottom: 52, lead: 2.8, paraGap: 0.38, itemGap: 0.3, headBefore: 0.3, headAfter: 0.25,
+  closeBefore: 0.7, closeDate: 1, closeSign: 1.6, closeNote: 0.9,
+};
+/** One 11pt line, used to size the moveDown gaps when the closing block is measured. */
+const LH = 13.2;
+
+function renderLegal(d: LegalDoc, p: Profile): Promise<{ buffer: Buffer; pages: number; split: boolean }> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", layout: "portrait", margins: { top: 60, bottom: 64, left: M, right: M }, bufferPages: true });
+    const doc = new PDFDocument({ size: "A4", layout: "portrait", margins: { top: p.top, bottom: p.bottom, left: M, right: M }, bufferPages: true });
     const chunks: Buffer[] = [];
+    let pages = 0;
+    let split = false;
     doc.on("data", (c: Buffer) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("end", () => resolve({ buffer: Buffer.concat(chunks), pages, split }));
     doc.on("error", reject);
 
     const centre = (text: string, size: number, opts: { bold?: boolean; italic?: boolean; underline?: boolean } = {}) => {
@@ -100,8 +125,8 @@ export function renderLegalPdf(d: LegalDoc): Promise<Buffer> {
       if (doc.y > doc.page.height - doc.page.margins.bottom - 40) doc.addPage();
       const y = doc.y;
       doc.font("Times-Bold").fontSize(BODY).fillColor("#000").text(`${n}.`, M, y, { width: 22 });
-      doc.font("Times-Roman").fontSize(BODY).text(pdfText(text), M + 24, y, { width: W - 24, align: "justify", lineGap: LEAD });
-      doc.moveDown(0.55);
+      doc.font("Times-Roman").fontSize(BODY).text(pdfText(text), M + 24, y, { width: W - 24, align: "justify", lineGap: p.lead });
+      doc.moveDown(p.paraGap);
     };
     const drawTable = (t: Extract<LegalBlock, { type: "table" }>) => {
       const widths = shares(t.columns, t.rows).map((s) => s * W);
@@ -132,15 +157,15 @@ export function renderLegalPdf(d: LegalDoc): Promise<Buffer> {
       if (doc.y > doc.page.height - doc.page.margins.bottom - 40) doc.addPage();
       const y = doc.y;
       doc.font("Times-Roman").fontSize(BODY).fillColor("#000").text(label, M + 26, y, { width: 26 });
-      doc.font("Times-Roman").fontSize(BODY).text(pdfText(text), M + 54, y, { width: W - 54, align: "justify", lineGap: LEAD });
-      doc.moveDown(0.4);
+      doc.font("Times-Roman").fontSize(BODY).text(pdfText(text), M + 54, y, { width: W - 54, align: "justify", lineGap: p.lead });
+      doc.moveDown(p.itemGap);
     };
     for (const b of d.body) {
       if (b.type === "heading") {
         if (doc.y > doc.page.height - doc.page.margins.bottom - 60) doc.addPage();
-        doc.moveDown(0.4);
+        doc.moveDown(p.headBefore);
         left(b.text.toUpperCase(), 10.5, { bold: true, underline: true });
-        doc.moveDown(0.35);
+        doc.moveDown(p.headAfter);
         enclosures = /^enclosures?$/i.test(b.text);
       } else if (b.type === "para") {
         if (enclosures) item(`${++encl}.`, b.text);
@@ -161,42 +186,83 @@ export function renderLegalPdf(d: LegalDoc): Promise<Buffer> {
       drawTable({ type: "table", columns: d.records.columns, rows: d.records.rows, numeric: [], boldRows: [] });
     }
 
-    // — Verification, place and date, signature ————————————
+    // — Verification ————————————————————————————————————
     if (d.verification?.length) {
       doc.moveDown(0.8);
       left("VERIFICATION", 10.5, { bold: true, underline: true });
       doc.moveDown(0.4);
-      for (const p of d.verification) {
-        doc.font("Times-Roman").fontSize(BODY).fillColor("#000").text(pdfText(p.replace("{{LAST}}", String(n))), M, doc.y, { width: W, align: "justify", lineGap: LEAD });
+      for (const para of d.verification) {
+        doc.font("Times-Roman").fontSize(BODY).fillColor("#000").text(pdfText(para.replace("{{LAST}}", String(n))), M, doc.y, { width: W, align: "justify", lineGap: p.lead });
         doc.moveDown(0.5);
       }
     }
 
-    doc.moveDown(1.2);
+    // — Place, date and signature ————————————————————————
+    // Measured first so the closing block is never split across two pages.
+    const measure = (text: string, size: number, font: string) => {
+      doc.font(font).fontSize(size);
+      return doc.heightOfString(pdfText(text), { width: W });
+    };
+    const closingHeight =
+      LH * (p.closeBefore + p.closeDate + p.closeSign + (d.note ? p.closeNote : 0)) +
+      measure(`Place: ${d.place}`, 10.5, "Times-Roman") +
+      measure(`Date: ${d.date}`, 10.5, "Times-Roman") +
+      measure("Yours faithfully,", 10.5, "Times-Roman") +
+      measure(d.signature.name, 10.5, "Times-Bold") +
+      d.signature.lines.reduce((h, line) => h + measure(line, 10.5, "Times-Roman"), 0) +
+      (d.note ? measure(d.note, 8, "Times-Italic") : 0);
+
+    const beforeClosing = doc.bufferedPageRange().count;
+    if (doc.y + closingHeight > doc.page.height - doc.page.margins.bottom) doc.addPage();
+
+    doc.moveDown(p.closeBefore);
     left(`Place: ${d.place}`, 10.5);
     left(`Date: ${d.date}`, 10.5);
-    doc.moveDown(1.6);
+    doc.moveDown(p.closeDate);
     const sign = (text: string, bold = false) => {
       doc.font(bold ? "Times-Bold" : "Times-Roman").fontSize(10.5).fillColor("#000").text(pdfText(text), M, doc.y, { width: W, align: "right" });
     };
     sign("Yours faithfully,");
-    doc.moveDown(2.6);
+    doc.moveDown(p.closeSign);
     sign(d.signature.name, true);
     for (const line of d.signature.lines) sign(line);
 
     if (d.note) {
-      doc.moveDown(1.4);
+      doc.moveDown(p.closeNote);
       doc.font("Times-Italic").fontSize(8).fillColor("#555").text(pdfText(d.note), M, doc.y, { width: W, align: "justify" });
     }
 
     // — Footer: page numbers ————————————————————————————
+    // Writing below the bottom margin makes pdfkit start a new page, which is how blank pages
+    // used to appear; the margin is lifted for the footer and restored straight after.
     const range = doc.bufferedPageRange();
+    pages = range.count;
+    split = range.count > beforeClosing;
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
+      const bottom = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0;
       doc.font("Times-Roman").fontSize(8).fillColor("#555").text(`Page ${i + 1} of ${range.count}`, M, doc.page.height - 44, { width: W, align: "center", lineBreak: false });
+      doc.page.margins.bottom = bottom;
     }
     doc.end();
   });
+}
+
+/**
+ * Renders the standard-format legal document produced by legalDraft.ts.
+ * A4 portrait, one-inch margins, Times (serif) throughout, 1.5 line spacing and
+ * justified text — the layout used for filings, notices and chamber notes.
+ *
+ * When the closing block would land on a page of its own, the document is laid out again with
+ * slightly tighter spacing, so a page is not created just to carry the signature.
+ */
+export async function renderLegalPdf(d: LegalDoc): Promise<Buffer> {
+  const first = await renderLegal(d, NORMAL);
+  if (!first.split) return first.buffer;
+  const tight = await renderLegal(d, COMPACT);
+  if (!tight.split) return tight.buffer;
+  return tight.pages < first.pages ? tight.buffer : first.buffer;
 }
 
 const FONT = "Times New Roman";

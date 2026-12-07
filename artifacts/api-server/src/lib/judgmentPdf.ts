@@ -97,9 +97,13 @@ export async function renderJudgmentPdf(d: KanoonDocument): Promise<Buffer> {
           // A missing image must never stop the copy from downloading.
         }
       }
+      // Writing below the bottom margin makes pdfkit start a new page; lift it for the footer.
+      const bottom = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0;
       doc.font("Times-Roman").fontSize(8).fillColor("#555");
       doc.text(`Source: Indian Kanoon — indiankanoon.org/doc/${d.tid}/`, M + 165, foot + 6, { width: W - 165 - 90, align: "left", lineBreak: false });
       doc.text(`Page ${i + 1} of ${range.count}`, M + W - 90, foot + 6, { width: 90, align: "right", lineBreak: false });
+      doc.page.margins.bottom = bottom;
     }
     doc.end();
   });
