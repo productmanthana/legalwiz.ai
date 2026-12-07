@@ -11,7 +11,7 @@ import {
 import { currentUser, intParam, loadCase } from "../lib/access";
 import { audit, diff } from "../lib/audit";
 import { searchJudgmentsOnline, judgmentChat } from "../lib/onlineJudgments";
-import { cachedAnswer, kanoonConfigured, searchKanoon } from "../lib/indianKanoon";
+import { cachedAnswer, kanoonConfigured, kanoonFiltersFrom, searchKanoon } from "../lib/indianKanoon";
 
 const router: IRouter = Router();
 
@@ -62,7 +62,7 @@ router.get("/legal-online-search", async (req, res): Promise<void> => {
   // Indian Kanoon is the primary source: cheap per call and cached for 24 hours.
   if (kanoonConfigured()) {
     try {
-      const r = await searchKanoon(q, { userId: currentUser(req).id });
+      const r = await searchKanoon(q, { userId: currentUser(req).id, filters: kanoonFiltersFrom(req.query as Record<string, unknown>) });
       res.json({ results: r.results, cached: r.cached, source: "indiankanoon" });
       return;
     } catch (e) {

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { CaseLayout, access, useCaseId } from "@/components/case-layout";
 import { LoadingRows, ErrorState, EmptyState, Panel, useInvalidate, Notice, nativeSelect, Field, ConfirmButton, VerificationBadge } from "@/components/common";
 import { LegalCard } from "@/components/legal-card";
+import { CaseWatchPanel } from "@/components/case-watch";
 import { errMsg } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ function Body({ c }: { c: Case }) {
         {a.canEdit && <Button onClick={() => setOpen(true)} data-testid="button-link-reference"><Plus />Link reference</Button>}
       </div>
       <Notice tone="brass">Unverified references are research leads, not legal authority. Confirm against the official reporter before citing.</Notice>
+      <CaseWatchPanel caseId={caseId} canEdit={a.canEdit} />
       {links.isLoading ? <LoadingRows /> : links.isError ? <ErrorState error={links.error} onRetry={() => links.refetch()} /> : !links.data?.length ? (
         <Panel><EmptyState icon={<Scale className="h-6 w-6" />} title="No references linked" body="Link judgments, statutes and circulars relevant to the questions in this case." /></Panel>
       ) : (

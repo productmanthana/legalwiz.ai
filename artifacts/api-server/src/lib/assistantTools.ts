@@ -4,7 +4,7 @@ import { round2 } from "./finance";
 import { amountOf, fuzzyNameMatch, queryRange, parseStoredRows, searchRows, sumRows, type RowQuery, type SearchQuery } from "./statementRows";
 import { buildStatementTables, type StatementTables } from "./statementTables";
 import { searchDocuments, type DocSearchQuery } from "./documentSearch";
-import { searchKanoon, type KanoonBudget } from "./indianKanoon";
+import { getKanoonDocument, getKanoonFragments, searchKanoon, type KanoonBudget } from "./indianKanoon";
 
 const strList = { type: "array", items: { type: "string" } };
 
@@ -129,7 +129,14 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
           parameters: {
             type: "object",
             properties: {
-              query: { type: "string", description: "Search words, e.g. \"disproportionate assets known sources of income\" or a case name" },
+              query: { type: "string", description: "Search words, e.g. \"disproportionate assets known sources of income\" or a case name. Combine words with ANDD, ORR and NOTT (capitalised, spaces around), e.g. \"disproportionate assets ANDD NOTT income tax\"." },
+              doctypes: { type: "string", description: "Narrow to a court, tribunal or statute set: supremecourt, highcourts, tribunals, judgments, laws (Central Acts and Rules), delhidc, or a court such as karnataka, delhi, bombay, chennai, madhyapradesh, patna; or a tribunal such as itat, cat, greentribunal, consumer, cci, sebisat, tdsat, aptel, drat, cic, clb, ipab. Comma-separate to combine, e.g. \"highcourts,cci\"." },
+              fromDate: { type: "string", description: "YYYY-MM-DD: only judgments published on or after this date" },
+              toDate: { type: "string", description: "YYYY-MM-DD: only judgments published on or before this date" },
+              cite: { type: "string", description: "Citation lookup, e.g. \"1993 AIR\"" },
+              author: { type: "string", description: "Judgments written by this judge, e.g. \"arijit pasayat\"" },
+              bench: { type: "string", description: "Judgments where this judge sat on the bench" },
+              title: { type: "string", description: "Words that must appear in the case title" },
             },
             required: ["query"],
           },
@@ -137,12 +144,60 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
             if (kanoon.remaining <= 0) return { error: "Judgment search limit for this answer reached. Answer with the judgments already returned." };
             kanoon.remaining -= 1;
             const query = String(args.query ?? "").trim();
-            if (query.length < 3) return { error: "Query too short" };
+            const cite = String(args.cite ?? "").trim();
+            if (query.length < 3 && cite.length < 3) return { error: "Query too short" };
+            const str = (k: string) => String(args[k] ?? "").trim() || undefined;
+            const date = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(str(k) ?? "") ? str(k) : undefined);
             try {
-              const r = await searchKanoon(query, { userId: kanoon.userId });
-              return { query, cached: r.cached, found: r.found, results: r.results.slice(0, 10).map((x) => ({ title: x.title, court: x.court, date: x.date, excerpt: x.summary, url: x.url })) };
+              const r = await searchKanoon(query || cite, {
+                userId: kanoon.userId,
+                filters: { doctypes: str("doctypes"), fromDate: date("fromDate"), toDate: date("toDate"), cite: cite || undefined, author: str("author"), bench: str("bench"), title: str("title") },
+              });
+              return { query, cached: r.cached, found: r.found, results: r.results.slice(0, 10).map((x) => ({ tid: x.tid, title: x.title, court: x.court, date: x.date, excerpt: x.summary, url: x.url })) };
             } catch (e) {
               return { error: e instanceof Error ? e.message : "Judgment search failed" };
+            }
+          },
+        },
+        {
+          name: "read_judgment",
+          description:
+            "Reads one judgment from Indian Kanoon by the tid returned by search_judgments. With `query`, returns only the paragraphs that match it (fast and cheap — use it to quote the holding). Without `query`, returns the opening of the full text plus the judgments it cites and the later judgments that cite it, so you can see whether it is still good law. " +
+            `Each call counts against the same limit of ${kanoon.remaining} judgment call(s) for this answer.`,
+          parameters: {
+            type: "object",
+            properties: {
+              tid: { type: "string", description: "The judgment id from search_judgments" },
+              query: { type: "string", description: "Words to find in this judgment, e.g. \"known sources of income burden of proof\". Omit to read the text and the citation map." },
+            },
+            required: ["tid"],
+          },
+          run: async (args: Record<string, unknown>) => {
+            if (kanoon.remaining <= 0) return { error: "Judgment call limit for this answer reached. Answer with what you already have." };
+            kanoon.remaining -= 1;
+            const tid = String(args.tid ?? "").trim();
+            if (!tid) return { error: "tid is required" };
+            const q = String(args.query ?? "").trim();
+            try {
+              if (q.length >= 2) {
+                const f = await getKanoonFragments(tid, q, kanoon.userId);
+                return { tid, query: q, cached: f.cached, fragments: f.fragments.slice(0, 8), note: f.fragments.length ? undefined : "No paragraph matched; try other words or read the full text." };
+              }
+              const r = await getKanoonDocument(tid, kanoon.userId, { withCites: true });
+              const brief = (x: { tid: string; title: string; court: string | null; url: string }) => ({ tid: x.tid, title: x.title, court: x.court, url: x.url });
+              return {
+                tid,
+                title: r.doc.title,
+                court: r.doc.court,
+                date: r.doc.date,
+                url: r.doc.url,
+                text: r.doc.text.slice(0, 6000),
+                truncated: r.doc.text.length > 6000,
+                cites: r.citations.citeList.slice(0, 5).map(brief),
+                citedby: r.citations.citedbyList.slice(0, 5).map(brief),
+              };
+            } catch (e) {
+              return { error: e instanceof Error ? e.message : "Judgment could not be read" };
             }
           },
         }]
