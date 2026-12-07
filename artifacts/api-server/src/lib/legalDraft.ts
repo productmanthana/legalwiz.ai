@@ -173,7 +173,7 @@ function forumFor(c: CaseRow): string[] {
 export function buildLegalDoc(c: CaseRow, question: string, m: Message, author: string): LegalDoc {
   const lines = m.content.split("\n");
   const date = longDate(m.createdAt);
-  const place = c.jurisdiction?.trim() || "Bengaluru";
+  const place = c.jurisdiction?.trim() || "[place]";
   let subject = plain(question).replace(/\s+/g, " ").slice(0, 220) || undefined;
 
   // Leading forum / cause-title headings, if the answer already carries them.

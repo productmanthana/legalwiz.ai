@@ -136,7 +136,7 @@ export function assistantTools(
           parameters: {
             type: "object",
             properties: {
-              query: { type: "string", description: "Search words, e.g. \"disproportionate assets known sources of income\" or a case name. Combine words with ANDD, ORR and NOTT (capitalised, spaces around), e.g. \"disproportionate assets ANDD NOTT income tax\"." },
+              query: { type: "string", description: "Search words on the legal issue, e.g. \"alibi call detail records tower location\" or \"disproportionate assets known sources of income\", or a case name. Combine words with ANDD, ORR and NOTT (capitalised, spaces around), e.g. \"disproportionate assets ANDD NOTT income tax\"." },
               doctypes: { type: "string", description: "Narrow to a court, tribunal or statute set: supremecourt, highcourts, tribunals, judgments, laws (Central Acts and Rules), delhidc, or a court such as karnataka, delhi, bombay, chennai, madhyapradesh, patna; or a tribunal such as itat, cat, greentribunal, consumer, cci, sebisat, tdsat, aptel, drat, cic, clb, ipab. Comma-separate to combine, e.g. \"highcourts,cci\"." },
               fromDate: { type: "string", description: "YYYY-MM-DD: only judgments published on or after this date" },
               toDate: { type: "string", description: "YYYY-MM-DD: only judgments published on or before this date" },
