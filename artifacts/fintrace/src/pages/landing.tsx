@@ -2,17 +2,18 @@ import { Link } from "wouter";
 import {
   ArrowRight, Scale, Sparkles, Bot, FileText, Search, Gavel, Landmark, MapPin,
   ShieldCheck, Fingerprint, CalendarClock, Users, Library, PenLine, BadgeCheck,
-  Layers, Building2, Network, BrainCircuit, ChevronRight,
+  Layers, Building2, Network, BrainCircuit, ChevronRight, Database,
 } from "lucide-react";
 import { Logo } from "@/components/shell";
+import { CountUp } from "@/components/animated-stat";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const stats = [
-  { v: "1.8 Bn+", l: "case records, orders & hearings" },
-  { v: "5.2 Cr+", l: "live matters indexed" },
-  { v: "25", l: "High Courts · 1 Supreme Court" },
-  { v: "700+", l: "district & taluka court complexes" },
+  { value: 1.8, decimals: 1, suffix: " Bn+", icon: Database, l: "case records, orders & hearings" },
+  { value: 5.2, decimals: 1, suffix: " Cr+", icon: FileText, l: "live matters indexed" },
+  { value: 25, decimals: 0, suffix: "", icon: Landmark, l: "High Courts · 1 Supreme Court" },
+  { value: 700, decimals: 0, suffix: "+", icon: Building2, l: "district & taluka court complexes" },
 ];
 
 const agents = [
@@ -63,7 +64,7 @@ export default function Landing() {
       <section className="max-w-6xl mx-auto px-6 pt-16 pb-16 grid lg:grid-cols-[1.05fr_1fr] gap-12 items-center">
         <div className="rise">
           <div className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] uppercase tracking-[0.14em] text-[hsl(var(--teal))] font-semibold bg-card">
-            <Sparkles className="h-3.5 w-3.5" /> 35+ AI agents · India's legal intelligence grid
+            <Sparkles className="h-3.5 w-3.5" /> Live across every Indian court
           </div>
           <h1 className="mt-5 text-[44px] md:text-[62px] leading-[1.02] font-medium tracking-tight">
             Every court.<br />Every case.<br /><span className="italic text-[hsl(var(--teal))]">One intelligence.</span>
@@ -134,12 +135,18 @@ export default function Landing() {
       </section>
 
       {/* Stats band */}
-      <section className="border-y bg-card">
-        <div className="max-w-6xl mx-auto px-6 py-8 grid grid-cols-2 md:grid-cols-4 gap-6">
+      <section className="border-y bg-gradient-to-b from-card to-background">
+        <div className="max-w-6xl mx-auto px-6 py-10 grid grid-cols-2 md:grid-cols-4 gap-3">
           {stats.map((s) => (
-            <div key={s.l}>
-              <div className="num text-2xl md:text-3xl text-foreground">{s.v}</div>
-              <div className="text-xs text-muted-foreground mt-1">{s.l}</div>
+            <div key={s.l} className="group relative overflow-hidden rounded-xl border bg-card p-5 shadow-xs transition-colors hover:border-[hsl(var(--teal)/0.4)]">
+              <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-[hsl(var(--teal)/0.08)] blur-xl transition-colors group-hover:bg-[hsl(var(--teal)/0.16)]" aria-hidden />
+              <span className="relative grid h-8 w-8 place-items-center rounded-md bg-[hsl(var(--teal)/0.1)] text-[hsl(var(--teal))]">
+                <s.icon className="h-4 w-4" />
+              </span>
+              <div className="relative num mt-3 text-3xl md:text-[34px] leading-none bg-gradient-to-r from-[hsl(var(--primary))] to-[hsl(var(--teal))] bg-clip-text text-transparent">
+                <CountUp value={s.value} decimals={s.decimals} suffix={s.suffix} />
+              </div>
+              <div className="relative text-xs text-muted-foreground mt-1.5 leading-snug">{s.l}</div>
             </div>
           ))}
         </div>
