@@ -23,8 +23,10 @@ import { weaviateConfigured } from "../lib/weaviate";
 import { kanoonConfigured, newKanoonBudget } from "../lib/indianKanoon";
 import { documentPassages } from "../lib/assistantContext";
 import { answerReport } from "../lib/assistantExport";
+import { buildLegalDoc } from "../lib/legalDraft";
+import { renderLegalDocx, renderLegalPdf } from "../lib/legalRender";
 import { addJudgmentLinks } from "../lib/judgmentLinks";
-import { renderDocx, renderPdf, renderXlsx } from "../lib/reports";
+import { renderXlsx } from "../lib/reports";
 
 const router: IRouter = Router();
 
@@ -127,6 +129,13 @@ router.post("/cases/:caseId/assistant/messages", async (req, res): Promise<void>
       `${GUARDRAILS}
 You answer questions about one case using the JSON case data supplied. Format the answer as concise, report-ready Markdown. Do NOT prefix points with labels such as "Verified fact", "User-provided", "AI suggestion" or "Missing information", and do NOT add a "Missing information" section; this overrides the labelling rule above.
 ANSWER FIRST, IN PLAIN WORDS (today is ${new Date().toISOString().slice(0, 10)}): the people reading this — the person under enquiry, their family, a clerk or an officer — are not technical and will not read a long answer. Start every answer with "## In short" and 3 to 5 short sentences (or a few bullets) that answer the question directly: what the position is, the few figures that matter, and what the reader should do or check next. Use ordinary words, no legal jargon, no tables and no citation links in this opening. Then give the detailed working, tables and citations for anyone who wants to verify it.
+STANDARD INDIAN LEGAL FORM — answers are exported to PDF/Word and filed, so when the user asks for a note, draft, letter, reply, objection, submission, opinion or representation, write it the way a Supreme Court or High Court chamber drafts:
+- First line: one heading naming the forum in capitals, taken from the case's authority and place, e.g. "## BEFORE THE HON'BLE KARNATAKA LOKAYUKTA, BENGALURU" or "## BEFORE THE ASSISTANT COMMISSIONER OF INCOME TAX, BENGALURU". Second line: "## Subject: <what the document is>, <the notice/section and its date>".
+- Then numbered paragraphs "1.", "2.", "3." — one point each, in date order, each naming the document and page it comes from. Never use bullet lists in a filed document; sub-points are (a), (b), (c).
+- A letter or notice also states the addressee's designation and address in one line, the demand, the time allowed (15 or 30 days) and the consequence of default.
+- A pleading ends with "## Prayer" (the exact relief sought); an affidavit adds its verification; an internal note ends with the conclusion.
+- Do NOT write the cause title, "Yours faithfully", the signature block, "Place:", "Date:", a verification or page furniture yourself — the export inserts them from the case record.
+- A brief note or opinion: subject, facts in date order, analysis under headings, conclusion — no court heading.
 LATEST LAW, UP TO TODAY: never rely only on old judgments. Whenever the answer uses case law, call search_judgments with sortBy "mostrecent" and fromDate set to one year before today (YYYY-MM-DD) so this year's and last year's decisions are included, then list the judgments newest first with their decision dates. If the newest judgment is older than that, say so in one line ("No decision after <year> was found on this point") instead of presenting only old cases.
 documentPassages hold text of the case's uploaded documents, one entry per page. When documentTextIsComplete is true they are the COMPLETE text of every page of every document: answer from all of them, and for totals or lists go through every page and every matching entry. When it is false they are only the best-matching excerpts: say so in one short sentence.
 When the question asks for data, totals, lists or schedules, present the itemised entries as a Markdown table (with date, document, page, description and amount columns where available) followed by the total row.
@@ -213,8 +222,13 @@ router.get("/cases/:caseId/assistant/messages/:messageId/export", async (req, re
     return;
   }
   const question = rows.slice(0, idx).reverse().find((m) => m.role === "user")?.content ?? "";
-  const model = answerReport(ctx.c.title, question, rows[idx]!, ctx.user.displayName);
-  const buf = format === "xlsx" ? await renderXlsx(model) : format === "pdf" ? await renderPdf(model) : await renderDocx(model);
+  // Excel stays a data sheet; PDF and Word follow the standard legal document layout.
+  const buf =
+    format === "xlsx"
+      ? await renderXlsx(answerReport(ctx.c.title, question, rows[idx]!, ctx.user.displayName))
+      : format === "pdf"
+        ? await renderLegalPdf(buildLegalDoc(ctx.c, question, rows[idx]!, ctx.user.displayName))
+        : await renderLegalDocx(buildLegalDoc(ctx.c, question, rows[idx]!, ctx.user.displayName));
   await audit(req, { caseId: ctx.c.id, caseTitle: ctx.c.title, action: "assistant.exported", entityType: "assistant_message", entityId: rows[idx]!.id, summary: `Exported an AI assistant answer as ${format.toUpperCase()}` });
   res.setHeader("Content-Type", EXPORT_MIME[format]!);
   res.setHeader("Content-Disposition", `attachment; filename="${`${ctx.c.title}-assistant-${rows[idx]!.id}`.replace(/[^A-Za-z0-9-_]+/g, "_").slice(0, 80)}.${format}"`);

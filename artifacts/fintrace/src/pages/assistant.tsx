@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { downloadFile } from "@/lib/download";
 import { JudgmentChat } from "@/components/judgment-chat";
 import { SourcePages } from "@/components/source-pages";
+import { LegalAgentStatus } from "@/components/legal-agent-status";
 
 const PROMPTS = ["Show every debit and credit with Jayappa across all years.", "Which credits above ₹2 lakh are still unclassified?", "Summarise cash deposits by financial year.", "What explains the largest asset acquired in the check period?", "Which family members have no documented income?"];
 
@@ -99,7 +100,7 @@ function Body({ c }: { c: Case }) {
               ))}
               {pending && <>
                 <div className="flex justify-end"><div className="max-w-[85%] rounded-lg px-3.5 py-2.5 bg-primary text-primary-foreground text-sm opacity-80">{pending}</div></div>
-                <div className="flex"><div className="rounded-lg border bg-muted/60 px-3.5 py-2.5 text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" />Reading the case record</div></div>
+                <div className="flex"><LegalAgentStatus /></div>
               </>}
             </>
           )}

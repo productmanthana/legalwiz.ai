@@ -110,7 +110,7 @@ function Body({ c }: { c: Case }) {
           {a.canEdit && (
             <Panel title="Write a response" actions={
               <Button size="sm" variant="outline" disabled={gen.isPending} data-testid="button-generate-draft" onClick={() => gen.mutate({ queryId }, { onSuccess: setDraft, onError: fail })}>
-                {gen.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}Generate AI draft</Button>}>
+                {gen.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}{gen.isPending ? "AI legal agents are drafting…" : "Generate AI draft"}</Button>}>
               {draft && (
                 <div className="mb-4 rounded-lg border border-[hsl(var(--accent-border))] bg-accent/30 p-4 rise" data-testid="panel-ai-draft">
                   {!draft.available ? (
