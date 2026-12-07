@@ -4,6 +4,7 @@ import { round2 } from "./finance";
 import { amountOf, fuzzyNameMatch, queryRange, parseStoredRows, searchRows, sumRows, type RowQuery, type SearchQuery } from "./statementRows";
 import { buildStatementTables, type StatementTables } from "./statementTables";
 import { searchDocuments, type DocSearchQuery } from "./documentSearch";
+import { searchKanoon, type KanoonBudget } from "./indianKanoon";
 
 const strList = { type: "array", items: { type: "string" } };
 
@@ -13,7 +14,7 @@ const strList = { type: "array", items: { type: "string" } };
  */
 type LedgerTxn = { id: number; txnDate: string; description: string; debit: number; credit: number; documentIds: number[] };
 
-export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []): { tools: AiTool[]; tables: Map<string, StatementTables> } {
+export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = [], kanoon?: KanoonBudget): { tools: AiTool[]; tables: Map<string, StatementTables> } {
   const rows = parseStoredRows(passages);
   const tables = new Map<string, StatementTables>();
   const tools: AiTool[] = [
@@ -118,6 +119,34 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
         return { id, markers: [`[[${id}:monthly]]`, `[[${id}:entries]]`], ...built.summary };
       },
     },
+    ...(kanoon
+      ? [{
+          name: "search_judgments",
+          description:
+            "Searches Indian Kanoon — the Supreme Court, every High Court and the tribunals — for real judgments. Use it to support the judicial-precedents section with judgments that actually exist, and whenever the user asks what the courts have held. " +
+            `You may call it at most ${kanoon.remaining} time(s) in this answer: make each query count, then answer with what you have. Results are cached for a day, so repeating the same query is free. ` +
+            "Returns case name, court, date and a short excerpt. Never invent a citation: quote only what the tool returned.",
+          parameters: {
+            type: "object",
+            properties: {
+              query: { type: "string", description: "Search words, e.g. \"disproportionate assets known sources of income\" or a case name" },
+            },
+            required: ["query"],
+          },
+          run: async (args: Record<string, unknown>) => {
+            if (kanoon.remaining <= 0) return { error: "Judgment search limit for this answer reached. Answer with the judgments already returned." };
+            kanoon.remaining -= 1;
+            const query = String(args.query ?? "").trim();
+            if (query.length < 3) return { error: "Query too short" };
+            try {
+              const r = await searchKanoon(query, { userId: kanoon.userId });
+              return { query, cached: r.cached, found: r.found, results: r.results.slice(0, 10).map((x) => ({ title: x.title, court: x.court, date: x.date, excerpt: x.summary, url: x.url })) };
+            } catch (e) {
+              return { error: e instanceof Error ? e.message : "Judgment search failed" };
+            }
+          },
+        }]
+      : []),
     {
       name: "add_numbers",
       description: "Exact sum of a list of amounts. Use for any total not covered by sum_statement_rows.",

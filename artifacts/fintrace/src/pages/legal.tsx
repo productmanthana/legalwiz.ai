@@ -12,6 +12,7 @@ import { PageHeader, LoadingRows, ErrorState, EmptyState, Panel, useInvalidate, 
 import { EntityFormDialog, type FieldDef } from "@/components/entity-form";
 import { LegalCard } from "@/components/legal-card";
 import { LegalOnlineResults } from "@/components/legal-online-results";
+import { KanoonUsage } from "@/components/kanoon-usage";
 import { LEGAL_CATEGORIES, human, errMsg, opts } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 
@@ -47,6 +48,7 @@ export default function Legal() {
         <select className={nativeSelect} value={st} onChange={(e) => setSt(e.target.value)}><option value="">All sources</option>{["judgment", "statute", "circular", "rule", "notification"].map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
         <select className={nativeSelect} value={vs} onChange={(e) => setVs(e.target.value)} data-testid="filter-verification"><option value="">Any verification</option>{["verified", "unverified", "disputed"].map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
       </div>
+      <KanoonUsage />
       <div className="mb-4"><Notice tone="brass">Unverified — not legal authority. Unverified entries are research leads only. Check each against the official reporter before citing it in a response.</Notice></div>
       {q.isLoading ? <LoadingRows /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !q.data?.length ? (
         <Panel><EmptyState icon={<Scale className="h-6 w-6" />} title="No references found" body="Adjust the filters or add a reference." /></Panel>

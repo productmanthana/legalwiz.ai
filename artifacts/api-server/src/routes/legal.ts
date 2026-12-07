@@ -11,6 +11,7 @@ import {
 import { currentUser, intParam, loadCase } from "../lib/access";
 import { audit, diff } from "../lib/audit";
 import { searchJudgmentsOnline, judgmentChat } from "../lib/onlineJudgments";
+import { cachedAnswer, kanoonConfigured, searchKanoon } from "../lib/indianKanoon";
 
 const router: IRouter = Router();
 
@@ -58,8 +59,18 @@ router.get("/legal-online-search", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Enter at least 3 characters" });
     return;
   }
+  // Indian Kanoon is the primary source: cheap per call and cached for 24 hours.
+  if (kanoonConfigured()) {
+    try {
+      const r = await searchKanoon(q, { userId: currentUser(req).id });
+      res.json({ results: r.results, cached: r.cached, source: "indiankanoon" });
+      return;
+    } catch (e) {
+      req.log?.warn({ err: e }, "Indian Kanoon search failed; falling back to web search");
+    }
+  }
   try {
-    res.json({ results: await searchJudgmentsOnline(q) });
+    res.json({ results: await searchJudgmentsOnline(q), cached: false, source: "web" });
   } catch (e) {
     req.log?.error({ err: e }, "Online judgment search failed");
     res.status(502).json({ error: "Online search is unavailable right now. Try again shortly." });
@@ -78,7 +89,8 @@ router.post("/legal-chat", async (req, res): Promise<void> => {
   }
   const j = judgment && typeof judgment.title === "string" ? judgment : undefined;
   try {
-    res.json(await judgmentChat(turns, j));
+    // An identical question within 24 hours is answered from the database at no cost.
+    res.json(await cachedAnswer(JSON.stringify({ j: j ?? null, turns }), "judgment_chat", () => judgmentChat(turns, j)));
   } catch (e) {
     req.log?.error({ err: e }, "Judgment chat failed");
     res.status(502).json({ error: "The AI could not answer right now. Try again shortly." });
