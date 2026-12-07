@@ -18,12 +18,15 @@ import reportsRouter from "./reports";
 import storageRouter from "./storage";
 import incomeTaxRouter from "./incomeTax";
 import billingRouter from "./billing";
+import { briefsAdminRouter, briefsPublicRouter } from "./briefs";
 import { requireUser } from "../lib/access";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(authRouter);
+// The home page is public: the latest-judgment feed is read before sign-in.
+router.use(briefsPublicRouter);
 // Everything below requires a signed-in user.
 router.use(requireUser);
 router.use(meRouter);
@@ -42,6 +45,7 @@ router.use(assistantRouter);
 router.use(reportsRouter);
 router.use(incomeTaxRouter);
 router.use(billingRouter);
+router.use(briefsAdminRouter);
 router.use(storageRouter);
 
 export default router;

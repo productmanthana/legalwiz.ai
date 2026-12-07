@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Redirect, useLocation, useParams } from "wouter";
-import { Send, Bot } from "lucide-react";
+import { Send, Bot, Plus, History } from "lucide-react";
 import { useListAssistantMessages, useAskAssistant, useListCases, useGetCase, getGetCaseQueryKey, getListAssistantMessagesQueryKey, type Case } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,7 +8,6 @@ import { LoadingRows, ErrorState, EmptyState, useInvalidate, Notice, PageHeader,
 import { fdatetime, human, errMsg } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { JudgmentChat } from "@/components/judgment-chat";
 import { AssistantAnswer } from "@/components/assistant-answer";
 import { LegalAgentStatus } from "@/components/legal-agent-status";
 import { DraftPicker } from "@/components/draft-picker";
@@ -32,7 +31,7 @@ const LANGS: { v: string; label: string }[] = [
 ];
 const langLabel = (v: string) => LANGS.find((l) => l.v === v)?.label ?? "English";
 
-function LanguageToggle({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function LanguageToggle({ value, onChange, onNew }: { value: string; onChange: (v: string) => void; onNew: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b">
       <label htmlFor="answer-language" className="text-[11px] text-muted-foreground">Answer language</label>
@@ -40,6 +39,7 @@ function LanguageToggle({ value, onChange }: { value: string; onChange: (v: stri
         {LANGS.map((l) => <option key={l.v} value={l.v}>{l.label}</option>)}
       </select>
       <span className="text-[11px] text-muted-foreground">New answers are written in this language; use Convert on an older answer to rewrite it.</span>
+      <Button variant="outline" size="sm" className="ml-auto" onClick={onNew} data-testid="button-new-chat"><Plus /> New chat</Button>
     </div>
   );
 }
@@ -52,6 +52,12 @@ function Body({ c }: { c: Case }) {
   const [msg, setMsg] = useState(""); const [pending, setPending] = useState<string | null>(null);
   const [lang, setLangState] = useState<string>(() => localStorage.getItem("assistant-lang") || "en");
   const setLang = (v: string) => { setLangState(v); localStorage.setItem("assistant-lang", v); };
+  const resetKey = `assistant-reset-${caseId}`;
+  const [resetAt, setResetAt] = useState<number>(() => Number(localStorage.getItem(resetKey) || 0));
+  const newChat = () => { const now = Date.now(); setResetAt(now); localStorage.setItem(resetKey, String(now)); setMsg(""); };
+  const all = q.data ?? [];
+  const shown = resetAt ? all.filter((m) => new Date(m.createdAt).getTime() > resetAt) : all;
+  const hidden = all.length - shown.length;
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [q.data?.length, pending]);
   const send = (text: string) => {
@@ -66,16 +72,21 @@ function Body({ c }: { c: Case }) {
   return (
     <div className="grid lg:grid-cols-[1fr_280px] gap-5">
       <div className="min-w-0 rounded-lg border bg-card shadow-xs flex flex-col h-[calc(100dvh-220px)] min-h-[460px]">
-        <LanguageToggle value={lang} onChange={setLang} />
+        <LanguageToggle value={lang} onChange={setLang} onNew={newChat} />
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {q.isLoading ? <LoadingRows /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !q.data?.length && !pending ? (
+          {hidden > 0 && (
+            <button type="button" onClick={() => { setResetAt(0); localStorage.removeItem(resetKey); }} className="mx-auto flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground" data-testid="button-show-earlier">
+              <History className="h-3.5 w-3.5" /> {hidden} earlier message{hidden === 1 ? "" : "s"} in this case
+            </button>
+          )}
+          {q.isLoading ? <LoadingRows /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !shown.length && !pending ? (
             <div className="h-full grid place-items-center text-center">
               <div><Bot className="h-8 w-8 mx-auto text-[hsl(var(--teal))]" /><div className="font-display text-xl mt-2">Ask about {c.subjectName ?? "this case"}</div><p className="text-sm text-muted-foreground max-w-md mt-1">Answers draw only on this case's records and cite them. Verify every answer against the source documents.</p>
                 <div className="flex flex-wrap justify-center gap-2 mt-4 max-w-lg">{PROMPTS.map((p) => <button key={p} onClick={() => send(p)} className="text-xs rounded-full border px-3 py-1.5 hover:border-primary hover:text-primary" data-testid="button-prompt">{p}</button>)}</div></div>
             </div>
           ) : (
             <>
-              {q.data?.map((m) => (
+              {shown.map((m) => (
                 <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")} data-testid={`message-${m.id}`}>
                   {m.role === "user" ? (
                     <div className="max-w-[85%] min-w-0 rounded-lg px-3.5 py-2.5 bg-primary text-primary-foreground">
@@ -125,47 +136,21 @@ function CaseChat({ caseId }: { caseId: number }) {
   return <Body key={caseId} c={q.data} />;
 }
 
-type Mode = "case" | "judgments";
-const MODES: { v: Mode; label: string }[] = [{ v: "case", label: "Case records" }, { v: "judgments", label: "Court judgments (internet)" }];
-const JUDGMENT_PROMPTS = ["Latest Karnataka Lokayukta judgments this month", "Supreme Court rulings on burden of proof in DA cases", "How do courts compute disproportionate assets percentage?", "Recent High Court judgments on Section 13(1)(b) PC Act"];
-
-function JudgmentResearch() {
-  return (
-    <div className="grid lg:grid-cols-[1fr_280px] gap-5">
-      <div className="min-w-0 rounded-lg border bg-card shadow-xs flex flex-col h-[calc(100dvh-260px)] min-h-[460px]">
-        <JudgmentChat prompts={JUDGMENT_PROMPTS} className="flex-1" />
-      </div>
-      <div className="space-y-3">
-        <Notice tone="teal">Answers search the internet for court judgments, including recent ones, and list their sources. Ask follow-up questions in the same chat.</Notice>
-        <Notice>Research leads only — open the sources and check the official judgment before relying on an answer.</Notice>
-      </div>
-    </div>
-  );
-}
-
 export default function Assistant() {
   const params = useParams<{ caseId?: string }>();
   const [, nav] = useLocation();
   const cases = useListCases();
   const caseId = Number(params.caseId) || cases.data?.[0]?.id;
-  const [mode, setModeState] = useState<Mode>(() => (localStorage.getItem("assistant-mode") === "judgments" ? "judgments" : "case"));
-  const setMode = (v: Mode) => { setModeState(v); localStorage.setItem("assistant-mode", v); };
 
   return (
     <div>
-      <PageHeader eyebrow="AI" title="AI Assistant" description="Ask questions in plain language about a case's records, or about court judgments using the internet."
-        actions={mode === "case" && !!cases.data?.length && (
+      <PageHeader eyebrow="AI" title="AI Assistant" description="Ask questions in plain language about a case's records. Precedents are searched live on Indian Kanoon."
+        actions={!!cases.data?.length && (
           <select className={cn(nativeSelect, "min-w-64")} value={caseId ?? ""} onChange={(e) => nav(`/assistant/${e.target.value}`)} data-testid="select-assistant-case">
             {cases.data.map((x) => <option key={x.id} value={x.id}>{x.title}{x.subjectName ? ` — ${x.subjectName}` : ""}</option>)}
           </select>
         )} />
-      <div className="inline-flex rounded-md border p-0.5 bg-muted/40 mb-4" role="tablist">
-        {MODES.map((m) => (
-          <button key={m.v} type="button" role="tab" aria-selected={mode === m.v} onClick={() => setMode(m.v)} data-testid={`tab-assistant-${m.v}`}
-            className={cn("px-3 py-1 text-sm rounded font-medium", mode === m.v ? "bg-card shadow-xs text-primary" : "text-muted-foreground hover:text-foreground")}>{m.label}</button>
-        ))}
-      </div>
-      {mode === "judgments" ? <JudgmentResearch /> : cases.isLoading ? <LoadingRows /> : cases.isError ? <ErrorState error={cases.error} onRetry={() => cases.refetch()} />
+      {cases.isLoading ? <LoadingRows /> : cases.isError ? <ErrorState error={cases.error} onRetry={() => cases.refetch()} />
         : !caseId ? <EmptyState icon={<Bot className="h-6 w-6" />} title="No cases yet" body={<>Create a case and upload documents, then ask questions here. <Link href="/cases" className="underline">Go to cases</Link></>} />
         : <CaseChat caseId={caseId} />}
     </div>

@@ -1,11 +1,12 @@
 import { Link } from "wouter";
 import {
-  ArrowRight, Scale, Sparkles, Bot, FileText, Search, Gavel, Landmark, MapPin,
+  ArrowRight, Scale, Sparkles, FileText, Search, Gavel, Landmark, MapPin,
   ShieldCheck, Fingerprint, CalendarClock, Users, Library, PenLine, BadgeCheck,
-  Layers, Building2, Network, BrainCircuit, ChevronRight, Database,
+  Layers, Building2, BrainCircuit, ChevronRight, Database,
 } from "lucide-react";
 import { Logo } from "@/components/shell";
 import { CountUp } from "@/components/animated-stat";
+import { LatestFeed } from "@/components/latest-feed";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -85,53 +86,7 @@ export default function Landing() {
           </div>
         </div>
 
-        {/* Agent console */}
-        <div className="relative rise" style={{ animationDelay: "120ms" }}>
-          <div className="absolute -inset-6 rounded-[32px] bg-gradient-to-br from-[hsl(var(--teal)/0.16)] via-transparent to-[hsl(var(--brass)/0.14)] blur-2xl" aria-hidden />
-          <div className="relative rounded-2xl border bg-card/90 backdrop-blur shadow-xl overflow-hidden">
-            <div className="h-1 w-full bg-gradient-to-r from-[hsl(var(--teal))] via-[hsl(var(--brass))] to-[hsl(var(--primary))]" />
-            <div className="p-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[hsl(var(--teal))] opacity-60" />
-                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[hsl(var(--teal))]" />
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--teal))]"><Bot className="h-3.5 w-3.5" /> 35+ AI agents live</span>
-                </div>
-                <span className="num text-[11px] text-muted-foreground">1.8 Bn+ records</span>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                {[
-                  { icon: Search, t: "Research", s: "12 authorities" },
-                  { icon: PenLine, t: "Drafting", s: "petition ready" },
-                  { icon: BrainCircuit, t: "Case analyst", s: "timeline built" },
-                  { icon: BadgeCheck, t: "Citations", s: "8 checked · 2 flagged" },
-                  { icon: CalendarClock, t: "Deadlines", s: "3 upcoming" },
-                  { icon: FileText, t: "OCR", s: "42 pages read" },
-                ].map((a) => (
-                  <div key={a.t} className="flex items-center gap-2 rounded-lg border bg-background/70 px-2.5 py-2">
-                    <span className="grid h-7 w-7 place-items-center rounded-md bg-[hsl(var(--teal)/0.1)] text-[hsl(var(--teal))] shrink-0"><a.icon className="h-3.5 w-3.5" /></span>
-                    <div className="min-w-0">
-                      <div className="text-[12px] font-semibold leading-tight truncate">{a.t}</div>
-                      <div className="text-[10px] text-muted-foreground truncate">{a.s}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2">
-                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground font-semibold"><Network className="h-3.5 w-3.5" /> Coverage</span>
-                <div className="flex flex-wrap justify-end gap-1">
-                  {["Supreme Court", "25 High Courts", "District", "Tribunals"].map((c) => (
-                    <span key={c} className="rounded-full border bg-card px-2 py-0.5 text-[10px] text-foreground/80">{c}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <LatestFeed />
       </section>
 
       {/* Stats band */}
