@@ -26,7 +26,7 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Account" title="Settings" description="Your profile and the honest state of the services FINTRACE relies on." />
+      <PageHeader eyebrow="Account" title="Settings" description="Your profile and the honest state of the services NYAYAGRID relies on." />
       <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
         <Panel title="Profile" actions={<SavedTick show={saved} />}>
           {me.isLoading ? <LoadingRows rows={4} /> : me.isError ? <ErrorState error={me.error} onRetry={() => me.refetch()} /> : (

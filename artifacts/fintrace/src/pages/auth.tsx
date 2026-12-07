@@ -58,7 +58,7 @@ function AuthForm({ kind }: { kind: "in" | "up" }) {
     <AuthFrame kind={kind}>
       <form onSubmit={submit} className="space-y-4">
         <div className="text-center mb-2">
-          <h1 className="font-display text-[26px] font-medium">{kind === "in" ? "Sign in to FINTRACE" : "Create your FINTRACE account"}</h1>
+          <h1 className="font-display text-[26px] font-medium">{kind === "in" ? "Sign in to NYAYAGRID" : "Create your NYAYAGRID account"}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {kind === "in" ? "Your case registers are waiting" : "For subjects, advocates, chartered accountants and authorised officers"}
           </p>

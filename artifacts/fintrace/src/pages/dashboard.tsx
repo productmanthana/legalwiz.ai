@@ -53,8 +53,8 @@ export default function Dashboard() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-20" />)}</div>
       ) : !hasCases ? (
         <div className="rounded-lg border bg-card ledger-rule">
-          <EmptyState icon={<FileText className="h-6 w-6" />} title="No cases on the register yet"
-            body="Open a case for a Lokayukta DA enquiry or an Income Tax scrutiny, or load a demo case — it will be clearly labelled DEMO DATA wherever it appears."
+          <EmptyState icon={<FileText className="h-6 w-6" />} title="No matters on the grid yet"
+            body="Open a matter for any Indian forum — court, tribunal, Lokayukta or Income Tax — or load a demo case. Anything demo is clearly labelled DEMO DATA wherever it appears."
             action={<div className="flex gap-2">{actions}</div>} />
         </div>
       ) : (

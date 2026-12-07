@@ -71,7 +71,7 @@ export default function Onboarding() {
           </Field>
           <div />
           <Field label="Display name"><Input value={name} onChange={(e) => setName(e.target.value)} data-testid="input-display-name" /></Field>
-          <Field label="Organisation" hint={ws === "investigation" ? "e.g. Karnataka Lokayukta, Bengaluru Division" : "Chambers, firm or leave blank"}><Input value={org} onChange={(e) => setOrg(e.target.value)} data-testid="input-organisation" /></Field>
+          <Field label="Organisation" hint={ws === "investigation" ? "e.g. High Court, Bengaluru" : "Chambers, firm or leave blank"}><Input value={org} onChange={(e) => setOrg(e.target.value)} data-testid="input-organisation" /></Field>
         </div>
         <div className="mt-6 flex justify-end">
           <Button size="lg" onClick={submit} disabled={update.isPending} data-testid="button-continue">{update.isPending && <Loader2 className="animate-spin" />}Continue to dashboard</Button>

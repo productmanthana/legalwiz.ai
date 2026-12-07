@@ -36,7 +36,7 @@ export type ReportSection = { heading: string; paragraphs?: string[]; table?: Re
 export type ReportModel = { title: string; subtitle: string; sections: ReportSection[] };
 
 export const DISCLAIMER =
-  "Prepared with FINTRACE from records entered by the user. This is not an official government form and does not represent a finding of guilt, liability or the acceptability of any explanation. Figures depend on the categorisation approved by users and should be verified against source documents.";
+  "Prepared with NYAYAGRID from records entered by the user. This is not an official government form and does not represent a finding of guilt, liability or the acceptability of any explanation. Figures depend on the categorisation approved by users and should be verified against source documents.";
 
 export const REPORT_TYPES = [
   { key: "transaction_ledger", name: "Transaction ledger", description: "All bank transactions with category, review and reconciliation status." },
@@ -226,7 +226,7 @@ function colShares(t: ReportTable): number[] {
 
 export async function renderXlsx(m: ReportModel): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "FINTRACE";
+  wb.creator = "NYAYAGRID";
   const cover = wb.addWorksheet("Report");
   cover.addRow([m.title]).font = { bold: true, size: 14 };
   cover.addRow([m.subtitle]);
@@ -314,7 +314,7 @@ export function renderPdf(m: ReportModel): Promise<Buffer> {
       // Writing below the bottom margin makes pdfkit start a new page; lift it for the footer.
       const bottom = doc.page.margins.bottom;
       doc.page.margins.bottom = 0;
-      doc.font("Helvetica").fontSize(7).fillColor("#777").text(`FINTRACE — not an official government form — page ${i + 1} of ${range.count}`, 36, doc.page.height - 30, { width, align: "center", lineBreak: false });
+      doc.font("Helvetica").fontSize(7).fillColor("#777").text(`NYAYAGRID — not an official government form — page ${i + 1} of ${range.count}`, 36, doc.page.height - 30, { width, align: "center", lineBreak: false });
       doc.page.margins.bottom = bottom;
     }
     doc.end();
@@ -355,7 +355,7 @@ export async function renderDocx(m: ReportModel): Promise<Buffer> {
       children.push(new Paragraph({ text: "" }));
     }
   }
-  const doc = new DocxDocument({ creator: "FINTRACE", title: m.title, sections: [{ children }] });
+  const doc = new DocxDocument({ creator: "NYAYAGRID", title: m.title, sections: [{ children }] });
   return Packer.toBuffer(doc);
 }
 

@@ -55,7 +55,7 @@ function Body({ c }: { c: Case }) {
 
   return (
     <div className="space-y-4">
-      <Notice>Legal ownership (whose name is on the title) and funding contribution (whose money paid for it) are recorded separately. Each can matter differently; FINTRACE does not decide which applies.</Notice>
+      <Notice>Legal ownership (whose name is on the title) and funding contribution (whose money paid for it) are recorded separately. Each can matter differently; NYAYAGRID does not decide which applies.</Notice>
       <Tabs defaultValue="assets">
         <TabsList>
           <TabsTrigger value="assets" data-testid="tab-assets">Assets <span className="ml-1.5 num text-xs text-muted-foreground">{assets.data?.length ?? 0}</span></TabsTrigger>

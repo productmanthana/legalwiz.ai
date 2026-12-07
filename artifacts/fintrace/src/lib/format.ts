@@ -42,7 +42,7 @@ export function human(v: string | null | undefined): string {
 }
 
 export const CASE_TYPES: Record<string, string> = {
-  lokayukta_da: "Karnataka Lokayukta DA Investigation",
+  lokayukta_da: "Lokayukta DA Investigation",
   income_tax_scrutiny: "Income Tax Scrutiny",
   income_tax_assessment: "Income Tax Assessment",
   other_financial: "Other Financial Investigation",

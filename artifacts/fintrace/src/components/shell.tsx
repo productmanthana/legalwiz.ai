@@ -15,7 +15,7 @@ export function Logo({ light }: { light?: boolean }) {
         <circle cx="33" cy="32" r="5.5" fill="none" stroke="#2bb3a3" strokeWidth="3" />
         <path d="M37 36l4 4" stroke="#2bb3a3" strokeWidth="3" strokeLinecap="round" />
       </svg>
-      <span className={cn("font-sans font-bold tracking-[0.18em] text-[13px]", light ? "text-white" : "text-primary")}>FINTRACE</span>
+      <span className={cn("font-sans font-bold tracking-[0.14em] text-[12.5px]", light ? "text-white" : "text-primary")}>NYAYAGRID</span>
     </div>
   );
 }
@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         })}
       </nav>
       <div className="px-5 py-3 text-[10.5px] leading-relaxed text-sidebar-foreground/50 border-t border-sidebar-border">
-        FINTRACE organises records. It does not decide guilt, innocence or legal validity.
+        NYAYAGRID organises records. It does not decide guilt, innocence or legal validity.
       </div>
       <div className="p-3 border-t border-sidebar-border flex items-center gap-2.5">
         <div className="h-8 w-8 rounded-full bg-sidebar-primary/20 text-sidebar-primary grid place-items-center text-xs font-bold">{initials(me?.displayName)}</div>

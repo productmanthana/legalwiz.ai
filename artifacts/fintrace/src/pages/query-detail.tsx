@@ -167,7 +167,7 @@ function Body({ c }: { c: Case }) {
               ))}</ol>
             )}
           </Panel>
-          <Notice>Responses and assessments are working records. Neither FINTRACE nor any AI output decides whether an explanation is legally sufficient.</Notice>
+          <Notice>Responses and assessments are working records. Neither NYAYAGRID nor any AI output decides whether an explanation is legally sufficient.</Notice>
         </div>
       </div>
       <QueryFormDialog caseId={caseId} open={fu} onOpenChange={setFu} parentQueryId={queryId} />
