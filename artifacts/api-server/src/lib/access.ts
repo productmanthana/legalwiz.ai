@@ -14,10 +14,18 @@ declare global {
   }
 }
 
-/** The only account allowed to view the full, all-user audit history. */
-const AUDIT_ADMIN_EMAIL = "drsampathkumarpatil@gmail.com";
+/**
+ * Platform super admins. They are the only accounts that see legal-search spend and billing,
+ * and the only ones allowed to view the full, all-user audit history.
+ */
+const SUPER_ADMIN_EMAILS = ["drsampathkumarpatil@gmail.com", "sanjk0604@gmail.com"];
+
+export function isSuperAdmin(user: { email: string }): boolean {
+  return SUPER_ADMIN_EMAILS.includes(user.email.trim().toLowerCase());
+}
+
 export function isAuditAdmin(user: { email: string }): boolean {
-  return user.email.trim().toLowerCase() === AUDIT_ADMIN_EMAIL;
+  return isSuperAdmin(user);
 }
 
 export function currentUser(req: Request): User {

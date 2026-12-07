@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, caseLegalWatchesTable } from "@workspace/db";
-import { currentUser, intParam, loadCase } from "../lib/access";
+import { currentUser, intParam, isSuperAdmin, loadCase } from "../lib/access";
 import { audit } from "../lib/audit";
 import {
   getKanoonCitations,
@@ -135,7 +135,12 @@ router.get("/legal-kanoon/doc/:tid/citations", async (req, res): Promise<void> =
 });
 
 // Running cost meter: calls made, rupees spent and rupees saved by caching.
-router.get("/legal-kanoon/usage", async (_req, res): Promise<void> => {
+/** Spend is visible to super admins only; everyone else gets nothing back. */
+router.get("/legal-kanoon/usage", async (req, res): Promise<void> => {
+  if (!isSuperAdmin(currentUser(req))) {
+    res.status(403).json({ error: "Only a super admin can view legal-search spend" });
+    return;
+  }
   res.json(await kanoonUsage());
 });
 

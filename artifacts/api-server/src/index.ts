@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { seedDemoAccounts, seedLegalLibrary } from "./lib/demo";
+import { seedSuperAdmins } from "./lib/superAdmin";
 import { runDueWatches } from "./lib/legalWatch";
 
 const rawPort = process.env["PORT"];
@@ -29,6 +30,9 @@ app.listen(port, (err) => {
 
   // Ready-to-use demo logins (lawyer + Lokayukta client) with a labelled demo case.
   seedDemoAccounts().catch((e) => logger.error({ err: e }, "Seeding demo accounts failed"));
+
+  // The two platform super admins (legal-search spend, billing, full audit history).
+  seedSuperAdmins().catch((e) => logger.error({ err: e }, "Seeding super admins failed"));
 
   // Case-watch alerts: one automatic Indian Kanoon search a day per enabled watch.
   // The 23-hour guard means a restart never repeats a paid search.

@@ -36,6 +36,7 @@ export const SignUpResponse = zod.object({
   "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
   "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer', 'admin']),
   "canViewAudit": zod.boolean().optional().describe('True for the audit administrator, who sees every user\'s audit history'),
+  "isSuperAdmin": zod.boolean().optional().describe('True for the two platform super admins, who alone see legal-search spend and billing'),
   "organisation": zod.string().nullish(),
   "onboarded": zod.boolean()
 })
@@ -53,6 +54,7 @@ export const SignInResponse = zod.object({
   "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
   "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer', 'admin']),
   "canViewAudit": zod.boolean().optional().describe('True for the audit administrator, who sees every user\'s audit history'),
+  "isSuperAdmin": zod.boolean().optional().describe('True for the two platform super admins, who alone see legal-search spend and billing'),
   "organisation": zod.string().nullish(),
   "onboarded": zod.boolean()
 })
@@ -68,6 +70,7 @@ export const GetMeResponse = zod.object({
   "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
   "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer', 'admin']),
   "canViewAudit": zod.boolean().optional().describe('True for the audit administrator, who sees every user\'s audit history'),
+  "isSuperAdmin": zod.boolean().optional().describe('True for the two platform super admins, who alone see legal-search spend and billing'),
   "organisation": zod.string().nullish(),
   "onboarded": zod.boolean()
 })
@@ -87,6 +90,7 @@ export const UpdateMeResponse = zod.object({
   "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
   "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer', 'admin']),
   "canViewAudit": zod.boolean().optional().describe('True for the audit administrator, who sees every user\'s audit history'),
+  "isSuperAdmin": zod.boolean().optional().describe('True for the two platform super admins, who alone see legal-search spend and billing'),
   "organisation": zod.string().nullish(),
   "onboarded": zod.boolean()
 })

@@ -17,6 +17,7 @@ import assistantRouter from "./assistant";
 import reportsRouter from "./reports";
 import storageRouter from "./storage";
 import incomeTaxRouter from "./incomeTax";
+import billingRouter from "./billing";
 import { requireUser } from "../lib/access";
 
 const router: IRouter = Router();
@@ -40,6 +41,7 @@ router.use(kanoonRouter);
 router.use(assistantRouter);
 router.use(reportsRouter);
 router.use(incomeTaxRouter);
+router.use(billingRouter);
 router.use(storageRouter);
 
 export default router;

@@ -10,6 +10,8 @@ export const usersTable = pgTable("users", {
   role: text("role").notNull().default("individual"),
   organisation: text("organisation"),
   onboarded: boolean("onboarded").notNull().default(false),
+  /** Monthly Indian Kanoon allowance in paise, used by the billing page. */
+  kanoonBudgetPaise: integer("kanoon_budget_paise").notNull().default(50000),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

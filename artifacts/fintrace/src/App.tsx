@@ -31,6 +31,7 @@ import CaseLegal from "@/pages/case-legal";
 import Reports from "@/pages/reports";
 import Legal from "@/pages/legal";
 import Audit from "@/pages/audit";
+import Billing from "@/pages/billing";
 import SettingsPage from "@/pages/settings";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: false } } });
@@ -80,7 +81,7 @@ const P = {
   dashboard: protect(Dashboard), cases: protect(Cases), caseOverview: protect(CaseOverview), accounts: protect(Accounts),
   transactions: protect(Transactions), reconciliation: protect(Reconciliation), ie: protect(IncomeExpenditure), assets: protect(Assets),
   family: protect(Family), lokayukta: protect(Lokayukta), incomeTax: protect(IncomeTax), queries: protect(Queries), queryDetail: protect(QueryDetail), documents: protect(Documents), documentsLibrary: protect(DocumentsLibrary),
-  assistant: protect(Assistant), caseLegal: protect(CaseLegal), reports: protect(Reports), legal: protect(Legal), audit: protect(Audit), settings: protect(SettingsPage),
+  assistant: protect(Assistant), caseLegal: protect(CaseLegal), reports: protect(Reports), legal: protect(Legal), audit: protect(Audit), billing: protect(Billing), settings: protect(SettingsPage),
 };
 
 function AppRoutes() {
@@ -115,6 +116,7 @@ function AppRoutes() {
             <Route path="/assistant/:caseId" component={P.assistant} />
             <Route path="/legal" component={P.legal} />
             <Route path="/audit" component={P.audit} />
+            <Route path="/billing" component={P.billing} />
             <Route path="/settings" component={P.settings} />
             <Route component={NotFound} />
           </Switch>

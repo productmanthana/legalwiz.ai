@@ -1359,6 +1359,7 @@ components:
           type: string
           enum: [individual, advocate, chartered_accountant, investigation_officer, admin]
         canViewAudit: { type: boolean, description: "True for the audit administrator, who sees every user's audit history" }
+        isSuperAdmin: { type: boolean, description: "True for the two platform super admins, who alone see legal-search spend and billing" }
         organisation: { type: ["string", "null"] }
         onboarded: { type: boolean }
     SignUpBody:

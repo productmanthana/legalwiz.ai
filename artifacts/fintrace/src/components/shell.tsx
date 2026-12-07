@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { LayoutDashboard, FolderOpen, Scale, History, Settings, LogOut, Menu, X, MessagesSquare, FileSearch, Bot, FileText } from "lucide-react";
+import { LayoutDashboard, FolderOpen, Scale, History, Settings, LogOut, Menu, X, MessagesSquare, FileSearch, Bot, FileText, Receipt } from "lucide-react";
 import { useGetMe, useSignOut } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { human, initials } from "@/lib/format";
@@ -36,6 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: "/assistant", label: "AI Assistant", icon: Bot },
     { href: "/legal", label: inv ? "Legal References" : "Legal Intelligence", icon: Scale },
     ...(me?.canViewAudit ? [{ href: "/audit", label: inv ? "Review History" : "Audit History", icon: History }] : []),
+    ...(me?.isSuperAdmin ? [{ href: "/billing", label: "Billing", icon: Receipt }] : []),
     { href: "/settings", label: "Settings", icon: Settings },
   ];
   const isActive = (href: string) => {

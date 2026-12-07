@@ -17,6 +17,8 @@ export interface UserProfile {
   role: UserProfileRole;
   /** True for the audit administrator, who sees every user's audit history */
   canViewAudit?: boolean;
+  /** True for the two platform super admins, who alone see legal-search spend and billing */
+  isSuperAdmin?: boolean;
   /** @nullable */
   organisation?: string | null;
   onboarded: boolean;

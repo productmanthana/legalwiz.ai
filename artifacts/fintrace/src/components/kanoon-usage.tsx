@@ -1,15 +1,22 @@
 import { useEffect, useState } from "react";
 import { Receipt } from "lucide-react";
+import { useGetMe } from "@workspace/api-client-react";
 
 type Usage = { configured: boolean; calls: number; paidCalls: number; cachedCalls: number; costPaise: number; savedPaise: number };
 
 const inr = (paise: number) => `₹${(paise / 100).toFixed(2)}`;
 
-/** Running Indian Kanoon meter: what was spent and what caching saved, over the last 24 hours. */
+/**
+ * Running Indian Kanoon meter: what was spent and what caching saved, over the last 24 hours.
+ * Spend is a super-admin-only figure, so it renders for those two accounts and nobody else.
+ */
 export function KanoonUsage() {
+  const { data: me } = useGetMe();
+  const superAdmin = !!me?.isSuperAdmin;
   const [u, setU] = useState<Usage | null>(null);
 
   useEffect(() => {
+    if (!superAdmin) return;
     let alive = true;
     const load = async () => {
       try {
@@ -22,9 +29,9 @@ export function KanoonUsage() {
     load();
     const t = setInterval(load, 30_000);
     return () => { alive = false; clearInterval(t); };
-  }, []);
+  }, [superAdmin]);
 
-  if (!u?.configured) return null;
+  if (!superAdmin || !u?.configured) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mb-4" data-testid="kanoon-usage">
       <Receipt className="h-3.5 w-3.5" />
