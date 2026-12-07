@@ -142,7 +142,7 @@ export async function daCalculation(c: CaseRow, includeFamily: boolean) {
     formula: "Disproportion = (B - A) - (C - D); Percentage = Disproportion / C x 100",
     templateVersion: "KLA-DA-1.0",
     disclaimer:
-      "This is an arithmetic working prepared from the records entered in NYAYAGRID. It is not a finding of disproportionate assets, guilt or liability. Inclusion or exclusion of any item as a known source of income is a matter for the competent authority and the court.",
+      "This is an arithmetic working prepared from the records entered in vakilgenius.ai. It is not a finding of disproportionate assets, guilt or liability. Inclusion or exclusion of any item as a known source of income is a matter for the competent authority and the court.",
   };
   if (!start || !end) {
     missing.push("Configure a check period (period type: check period) on the case to compute the DA statement.");

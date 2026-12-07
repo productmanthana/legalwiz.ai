@@ -369,7 +369,7 @@ export async function renderLegalDocx(d: LegalDoc): Promise<Buffer> {
   if (d.note) children.push(p([run(d.note, { italic: true, size: 16 })], { align: AlignmentType.JUSTIFIED, before: 300 }));
 
   const doc = new DocxDocument({
-    creator: "NYAYAGRID",
+    creator: "vakilgenius.ai",
     title: d.title,
     sections: [
       {

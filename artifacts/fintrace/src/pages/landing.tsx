@@ -70,7 +70,7 @@ export default function Landing() {
             Every court.<br />Every case.<br /><span className="italic text-[hsl(var(--teal))]">One intelligence.</span>
           </h1>
           <p className="mt-6 text-[17px] text-muted-foreground max-w-xl leading-relaxed">
-            NYAYAGRID connects billions of case records across the Supreme Court, 25 High Courts, district and taluka
+            vakilgenius.ai connects billions of case records across the Supreme Court, 25 High Courts, district and taluka
             courts, tribunals and investigation agencies — with AI agents that research, draft, verify and track, so no
             matter is ever handled blind.
           </p>
@@ -259,7 +259,7 @@ export default function Landing() {
       <footer className="border-t">
         <div className="max-w-6xl mx-auto px-6 py-6 flex flex-col md:flex-row gap-2 justify-between text-xs text-muted-foreground">
           <Logo />
-          <span>Reports generated here are working papers, not official court filings. NYAYAGRID does not provide legal advice.</span>
+          <span>Reports generated here are working papers, not official court filings. vakilgenius.ai does not provide legal advice.</span>
         </div>
       </footer>
     </div>
