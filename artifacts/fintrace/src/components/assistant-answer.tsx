@@ -84,7 +84,7 @@ export function AssistantAnswer({ caseId, m, lang, langLabel, onChanged }: {
   };
 
   return (
-    <div className="max-w-[85%] min-w-0 rounded-lg px-3.5 py-2.5 bg-muted/60 border">
+    <div className={cn("min-w-0 rounded-lg px-3.5 py-2.5 bg-muted/60 border", editing ? "w-full" : "max-w-[85%]")}>
       {m.available === false && <div className="flex items-center gap-2 mb-1.5"><Tag><CloudOff className="h-3 w-3" />AI unavailable</Tag></div>}
       {editing ? (
         <div className="space-y-2">
