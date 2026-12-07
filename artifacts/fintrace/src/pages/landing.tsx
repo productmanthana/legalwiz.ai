@@ -63,7 +63,7 @@ export default function Landing() {
       <section className="max-w-6xl mx-auto px-6 pt-16 pb-16 grid lg:grid-cols-[1.05fr_1fr] gap-12 items-center">
         <div className="rise">
           <div className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] uppercase tracking-[0.14em] text-[hsl(var(--teal))] font-semibold bg-card">
-            <Sparkles className="h-3.5 w-3.5" /> India's unified legal intelligence grid
+            <Sparkles className="h-3.5 w-3.5" /> 35+ AI agents · India's legal intelligence grid
           </div>
           <h1 className="mt-5 text-[44px] md:text-[62px] leading-[1.02] font-medium tracking-tight">
             Every court.<br />Every case.<br /><span className="italic text-[hsl(var(--teal))]">One intelligence.</span>
@@ -84,40 +84,49 @@ export default function Landing() {
           </div>
         </div>
 
-        {/* Live grid panel */}
+        {/* Agent console */}
         <div className="relative rise" style={{ animationDelay: "120ms" }}>
-          <div className="hidden lg:block absolute -inset-3 rounded-2xl border border-dashed rotate-[1.5deg]" />
-          <div className="relative rounded-xl overflow-hidden border shadow-xl bg-sidebar text-sidebar-foreground">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-sidebar-border">
-              <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-sidebar-primary font-semibold">
-                <Network className="h-3.5 w-3.5" /> Live grid
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-[10px] text-sidebar-foreground/60">
-                <span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--teal))] animate-pulse" /> indexing
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-px bg-sidebar-border">
-              {stats.map((s) => (
-                <div key={s.l} className="bg-sidebar px-5 py-4">
-                  <div className="num text-2xl text-white">{s.v}</div>
-                  <div className="text-[11px] text-sidebar-foreground/60 mt-1 leading-snug">{s.l}</div>
+          <div className="absolute -inset-6 rounded-[32px] bg-gradient-to-br from-[hsl(var(--teal)/0.16)] via-transparent to-[hsl(var(--brass)/0.14)] blur-2xl" aria-hidden />
+          <div className="relative rounded-2xl border bg-card/90 backdrop-blur shadow-xl overflow-hidden">
+            <div className="h-1 w-full bg-gradient-to-r from-[hsl(var(--teal))] via-[hsl(var(--brass))] to-[hsl(var(--primary))]" />
+            <div className="p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[hsl(var(--teal))] opacity-60" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[hsl(var(--teal))]" />
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--teal))]"><Bot className="h-3.5 w-3.5" /> 35+ AI agents live</span>
                 </div>
-              ))}
-            </div>
-            <div className="px-5 py-4 border-t border-sidebar-border">
-              <div className="text-[10px] uppercase tracking-[0.14em] text-sidebar-foreground/50 font-semibold mb-2.5">Agents on the grid</div>
-              <div className="space-y-2">
+                <span className="num text-[11px] text-muted-foreground">1.8 Bn+ records</span>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
                 {[
-                  ["Research Agent", "reading Indian Kanoon · 12 authorities"],
-                  ["Citation Verifier", "checking 8 citations · 2 flagged"],
-                  ["Drafting Agent", "petition draft ready for review"],
-                ].map(([a, b]) => (
-                  <div key={a} className="flex items-center gap-2 text-xs">
-                    <Bot className="h-3.5 w-3.5 text-sidebar-primary shrink-0" />
-                    <span className="text-white">{a}</span>
-                    <span className="text-sidebar-foreground/50 truncate">— {b}</span>
+                  { icon: Search, t: "Research", s: "12 authorities" },
+                  { icon: PenLine, t: "Drafting", s: "petition ready" },
+                  { icon: BrainCircuit, t: "Case analyst", s: "timeline built" },
+                  { icon: BadgeCheck, t: "Citations", s: "8 checked · 2 flagged" },
+                  { icon: CalendarClock, t: "Deadlines", s: "3 upcoming" },
+                  { icon: FileText, t: "OCR", s: "42 pages read" },
+                ].map((a) => (
+                  <div key={a.t} className="flex items-center gap-2 rounded-lg border bg-background/70 px-2.5 py-2">
+                    <span className="grid h-7 w-7 place-items-center rounded-md bg-[hsl(var(--teal)/0.1)] text-[hsl(var(--teal))] shrink-0"><a.icon className="h-3.5 w-3.5" /></span>
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-semibold leading-tight truncate">{a.t}</div>
+                      <div className="text-[10px] text-muted-foreground truncate">{a.s}</div>
+                    </div>
                   </div>
                 ))}
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2">
+                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground font-semibold"><Network className="h-3.5 w-3.5" /> Coverage</span>
+                <div className="flex flex-wrap justify-end gap-1">
+                  {["Supreme Court", "25 High Courts", "District", "Tribunals"].map((c) => (
+                    <span key={c} className="rounded-full border bg-card px-2 py-0.5 text-[10px] text-foreground/80">{c}</span>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -141,7 +150,7 @@ export default function Landing() {
         <div className="flex items-end justify-between gap-6 flex-wrap">
           <div>
             <div className="text-[11px] uppercase tracking-[0.14em] text-[hsl(var(--teal))] font-semibold">AI agents</div>
-            <h2 className="text-3xl md:text-4xl font-medium mt-2 max-w-2xl">A bench of specialists working every matter.</h2>
+            <h2 className="text-3xl md:text-4xl font-medium mt-2 max-w-2xl">A bench of 35+ specialists working every matter.</h2>
           </div>
           <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">Each agent has one job and shows its working. Output stays an AI suggestion until a person approves it.</p>
         </div>
