@@ -1,6 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   db,
+  usersTable,
+  caseSharesTable,
   casesTable,
   investigationPeriodsTable,
   familyMembersTable,
@@ -16,6 +18,75 @@ import {
 } from "@workspace/db";
 import { financialYearOf, round2 } from "./finance";
 import { dedupeKeyFor } from "./statementImport";
+import { hashPassword } from "./auth";
+
+/**
+ * Two ready-to-use demo logins so the lawyer and Lokayukta client flows can be explored.
+ * The client owns a clearly labelled Lokayukta DA demo case; the advocate is shared onto it as editor.
+ */
+const DEMO_LOGINS = [
+  {
+    email: "client@fintrace.in",
+    password: "Client@2026",
+    displayName: "R. Prakash (demo)",
+    workspace: "client",
+    role: "individual",
+    organisation: "Person under enquiry (fictitious)",
+  },
+  {
+    email: "lawyer@fintrace.in",
+    password: "Lawyer@2026",
+    displayName: "Adv. Meera Rao (demo)",
+    workspace: "client",
+    role: "advocate",
+    organisation: "Chambers of Meera Rao, Bengaluru (demo)",
+  },
+] as const;
+
+/** Creates the demo logins and their demo Lokayukta case once; safe to run on every boot. */
+export async function seedDemoAccounts(): Promise<void> {
+  const ensureUser = async (spec: (typeof DEMO_LOGINS)[number]): Promise<User> => {
+    const email = spec.email.toLowerCase();
+    const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email));
+    if (existing) return existing;
+    const [created] = await db
+      .insert(usersTable)
+      .values({
+        email,
+        displayName: spec.displayName,
+        passwordHash: await hashPassword(spec.password),
+        workspace: spec.workspace,
+        role: spec.role,
+        organisation: spec.organisation,
+        onboarded: true,
+      })
+      .returning();
+    return created!;
+  };
+
+  const client = await ensureUser(DEMO_LOGINS[0]);
+  const lawyer = await ensureUser(DEMO_LOGINS[1]);
+
+  let [demoCase] = await db
+    .select()
+    .from(casesTable)
+    .where(and(eq(casesTable.ownerId, client.id), eq(casesTable.isDemo, true)));
+  if (!demoCase) demoCase = await seedDemoCase(client);
+
+  const [share] = await db
+    .select()
+    .from(caseSharesTable)
+    .where(and(eq(caseSharesTable.caseId, demoCase.id), eq(caseSharesTable.email, lawyer.email)));
+  if (!share) {
+    await db.insert(caseSharesTable).values({
+      caseId: demoCase.id,
+      email: lawyer.email,
+      accessRole: "editor",
+      note: "Demo advocate account",
+      createdBy: "FINTRACE demo seed",
+    });
+  }
+}
 
 /**
  * Seeds the global legal library with *unverified* entries. Only titles, provisions and issue tags
