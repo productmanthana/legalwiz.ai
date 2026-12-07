@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { getAuth, clerkClient } from "@clerk/express";
-import { and, eq } from "drizzle-orm";
-import { db, usersTable, casesTable, caseSharesTable, type User, type CaseRow } from "@workspace/db";
+import { and, eq, or } from "drizzle-orm";
+import { db, casesTable, caseSharesTable, type User, type CaseRow } from "@workspace/db";
+import { sessionUser } from "./auth";
 
 export type AccessRole = "owner" | "editor" | "reviewer" | "investigator";
 
@@ -19,27 +19,11 @@ export function currentUser(req: Request): User {
   return req.appUser;
 }
 
-/** Resolves the Clerk session to an app user, creating the profile on first sight. */
 export async function requireUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const auth = getAuth(req);
-  const clerkUserId = (auth?.sessionClaims?.userId as string | undefined) || auth?.userId;
-  if (!clerkUserId) {
+  const user = await sessionUser(req);
+  if (!user) {
     res.status(401).json({ error: "Unauthorized" });
     return;
-  }
-  let [user] = await db.select().from(usersTable).where(eq(usersTable.clerkUserId, clerkUserId));
-  if (!user) {
-    const cu = await clerkClient.users.getUser(clerkUserId);
-    const email = (cu.primaryEmailAddress?.emailAddress ?? cu.emailAddresses[0]?.emailAddress ?? "").toLowerCase();
-    const displayName = [cu.firstName, cu.lastName].filter(Boolean).join(" ") || cu.username || email.split("@")[0] || "User";
-    [user] = await db
-      .insert(usersTable)
-      .values({ clerkUserId, email, displayName })
-      .onConflictDoNothing()
-      .returning();
-    if (!user) {
-      [user] = await db.select().from(usersTable).where(eq(usersTable.clerkUserId, clerkUserId));
-    }
   }
   req.appUser = user;
   next();
@@ -47,12 +31,18 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
 
 export async function resolveCaseRole(user: User, c: CaseRow): Promise<AccessRole | null> {
   if (c.ownerId === user.id) return "owner";
-  if (!user.email) return null;
   const [share] = await db
     .select()
     .from(caseSharesTable)
-    .where(and(eq(caseSharesTable.caseId, c.id), eq(caseSharesTable.email, user.email.toLowerCase())));
+    .where(and(eq(caseSharesTable.caseId, c.id), sharedWith(user)));
   return (share?.accessRole as AccessRole | undefined) ?? null;
+}
+
+function sharedWith(user: User) {
+  return or(
+    eq(caseSharesTable.recipientUserId, user.id),
+    user.email ? eq(caseSharesTable.email, user.email.toLowerCase()) : undefined,
+  );
 }
 
 export type Need = "read" | "edit" | "investigate" | "owner";
@@ -106,15 +96,13 @@ export async function loadCase(
 export async function accessibleCases(user: User): Promise<{ c: CaseRow; role: AccessRole }[]> {
   const owned = await db.select().from(casesTable).where(eq(casesTable.ownerId, user.id));
   const result: { c: CaseRow; role: AccessRole }[] = owned.map((c) => ({ c, role: "owner" as const }));
-  if (user.email) {
-    const shared = await db
-      .select({ c: casesTable, role: caseSharesTable.accessRole })
-      .from(caseSharesTable)
-      .innerJoin(casesTable, eq(casesTable.id, caseSharesTable.caseId))
-      .where(eq(caseSharesTable.email, user.email.toLowerCase()));
-    for (const s of shared) {
-      if (!result.some((r) => r.c.id === s.c.id)) result.push({ c: s.c, role: s.role as AccessRole });
-    }
+  const shared = await db
+    .select({ c: casesTable, role: caseSharesTable.accessRole })
+    .from(caseSharesTable)
+    .innerJoin(casesTable, eq(casesTable.id, caseSharesTable.caseId))
+    .where(sharedWith(user));
+  for (const s of shared) {
+    if (!result.some((r) => r.c.id === s.c.id)) result.push({ c: s.c, role: s.role as AccessRole });
   }
   return result;
 }

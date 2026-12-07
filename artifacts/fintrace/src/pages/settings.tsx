@@ -32,7 +32,7 @@ export default function SettingsPage() {
           {me.isLoading ? <LoadingRows rows={4} /> : me.isError ? <ErrorState error={me.error} onRetry={() => me.refetch()} /> : (
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Display name"><Input value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} data-testid="input-display-name" /></Field>
-              <Field label="Email"><Input value={me.data?.email ?? ""} disabled /></Field>
+              <Field label="Username"><Input value={me.data?.username ?? ""} disabled /></Field>
               <Field label="Organisation"><Input value={f.organisation} onChange={(e) => setF({ ...f, organisation: e.target.value })} data-testid="input-organisation" /></Field>
               <Field label="Workspace" hint="Switching changes your navigation labels. Case access still depends on sharing.">
                 <select className={nativeSelect} value={f.workspace} onChange={(e) => setF({ ...f, workspace: e.target.value, role: e.target.value === "investigation" ? "investigation_officer" : "individual" })} data-testid="select-workspace">

@@ -8,6 +8,76 @@
 import * as zod from 'zod';
 
 
+export const GetAuthSessionResponse = zod.object({
+  "user": zod.union([zod.object({
+  "id": zod.int(),
+  "username": zod.string().nullable(),
+  "email": zod.string(),
+  "displayName": zod.string(),
+  "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
+  "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer', 'admin']),
+  "organisation": zod.string().nullish(),
+  "onboarded": zod.boolean()
+}),zod.null()])
+})
+
+
+export const registerAccountBodyUsernameMin = 3;
+export const registerAccountBodyUsernameMax = 32;
+
+
+export const registerAccountBodyUsernameRegExp = new RegExp('^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$');
+export const registerAccountBodyPasswordMin = 12;
+export const registerAccountBodyPasswordMax = 128;
+
+
+
+export const RegisterAccountBody = zod.object({
+  "username": zod.string().min(registerAccountBodyUsernameMin).max(registerAccountBodyUsernameMax).regex(registerAccountBodyUsernameRegExp),
+  "password": zod.string().min(registerAccountBodyPasswordMin).max(registerAccountBodyPasswordMax)
+})
+
+export const RegisterAccountResponse = zod.object({
+  "id": zod.int(),
+  "username": zod.string().nullable(),
+  "email": zod.string(),
+  "displayName": zod.string(),
+  "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
+  "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer', 'admin']),
+  "organisation": zod.string().nullish(),
+  "onboarded": zod.boolean()
+})
+
+
+export const signInBodyUsernameMin = 3;
+export const signInBodyUsernameMax = 32;
+
+
+export const signInBodyUsernameRegExp = new RegExp('^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$');
+export const signInBodyPasswordMax = 128;
+
+
+
+export const SignInBody = zod.object({
+  "username": zod.string().min(signInBodyUsernameMin).max(signInBodyUsernameMax).regex(signInBodyUsernameRegExp),
+  "password": zod.string().min(1).max(signInBodyPasswordMax)
+})
+
+export const SignInResponse = zod.object({
+  "id": zod.int(),
+  "username": zod.string().nullable(),
+  "email": zod.string(),
+  "displayName": zod.string(),
+  "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
+  "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer', 'admin']),
+  "organisation": zod.string().nullish(),
+  "onboarded": zod.boolean()
+})
+
+
+export const SignOutResponse = zod.void()
+
+
 /**
  * @summary Health check
  */
@@ -18,6 +88,7 @@ export const HealthCheckResponse = zod.object({
 
 export const GetMeResponse = zod.object({
   "id": zod.int(),
+  "username": zod.string().nullable(),
   "email": zod.string(),
   "displayName": zod.string(),
   "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
@@ -36,6 +107,7 @@ export const UpdateMeBody = zod.object({
 
 export const UpdateMeResponse = zod.object({
   "id": zod.int(),
+  "username": zod.string().nullable(),
   "email": zod.string(),
   "displayName": zod.string(),
   "workspace": zod.enum(['client', 'investigation']).describe('client = accused/advocate/CA workspace; investigation = authorised officer workspace'),
@@ -399,6 +471,7 @@ export const ListCaseSharesResponseItem = zod.object({
   "id": zod.int(),
   "caseId": zod.int(),
   "email": zod.string(),
+  "username": zod.string().nullish(),
   "accessRole": zod.enum(['editor', 'reviewer', 'investigator']),
   "note": zod.string().nullish(),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -411,8 +484,15 @@ export const CreateCaseShareParams = zod.object({
   "caseId": zod.coerce.number().int()
 })
 
+export const createCaseShareBodyUsernameMin = 3;
+export const createCaseShareBodyUsernameMax = 32;
+
+
+export const createCaseShareBodyUsernameRegExp = new RegExp('^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$');
+
+
 export const CreateCaseShareBody = zod.object({
-  "email": zod.email(),
+  "username": zod.string().min(createCaseShareBodyUsernameMin).max(createCaseShareBodyUsernameMax).regex(createCaseShareBodyUsernameRegExp),
   "accessRole": zod.enum(['editor', 'reviewer', 'investigator']),
   "note": zod.string().nullish()
 })
@@ -421,6 +501,7 @@ export const CreateCaseShareResponse = zod.object({
   "id": zod.int(),
   "caseId": zod.int(),
   "email": zod.string(),
+  "username": zod.string().nullish(),
   "accessRole": zod.enum(['editor', 'reviewer', 'investigator']),
   "note": zod.string().nullish(),
   "createdAt": zod.iso.datetime({"offset":true}),

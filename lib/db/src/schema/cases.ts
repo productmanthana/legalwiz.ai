@@ -37,6 +37,7 @@ export const caseSharesTable = pgTable("case_shares", {
   id: serial("id").primaryKey(),
   caseId: integer("case_id").notNull().references(() => casesTable.id, { onDelete: "cascade" }),
   email: text("email").notNull(),
+  recipientUserId: integer("recipient_user_id").references(() => usersTable.id, { onDelete: "cascade" }),
   accessRole: text("access_role").notNull(),
   note: text("note"),
   createdBy: text("created_by"),

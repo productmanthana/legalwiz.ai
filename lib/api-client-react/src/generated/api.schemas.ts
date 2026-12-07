@@ -33,6 +33,34 @@ export interface UploadUrlResponse {
   metadata?: UploadUrlRequest;
 }
 
+export interface Credentials {
+  /**
+     * @minLength 3
+     * @maxLength 32
+     * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  password: string;
+}
+
+export interface Registration {
+  /**
+     * @minLength 3
+     * @maxLength 32
+     * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$
+     */
+  username: string;
+  /**
+     * @minLength 12
+     * @maxLength 128
+     */
+  password: string;
+}
+
 /**
  * client = accused/advocate/CA workspace; investigation = authorised officer workspace
  */
@@ -57,6 +85,8 @@ export const UserProfileRole = {
 
 export interface UserProfile {
   id: number;
+  /** @nullable */
+  username: string | null;
   email: string;
   displayName: string;
   /** client = accused/advocate/CA workspace; investigation = authorised officer workspace */
@@ -455,6 +485,8 @@ export interface CaseShare {
   id: number;
   caseId: number;
   email: string;
+  /** @nullable */
+  username?: string | null;
   accessRole: CaseShareAccessRole;
   /** @nullable */
   note?: string | null;
@@ -473,7 +505,12 @@ export const CaseShareInputAccessRole = {
 } as const;
 
 export interface CaseShareInput {
-  email: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$
+     */
+  username: string;
   accessRole: CaseShareInputAccessRole;
   /** @nullable */
   note?: string | null;
@@ -1993,6 +2030,10 @@ export interface GeneratedReport {
   generatedBy?: string | null;
   createdAt: string;
 }
+
+export type GetAuthSession200 = {
+  user: UserProfile | null;
+};
 
 export type ListCasesParams = {
 search?: string;

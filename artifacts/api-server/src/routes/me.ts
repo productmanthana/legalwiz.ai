@@ -6,23 +6,12 @@ import { currentUser } from "../lib/access";
 import { audit, diff } from "../lib/audit";
 import { aiConfigured } from "../lib/ai";
 import { seedDemoCase } from "../lib/demo";
+import { publicUser } from "../lib/auth";
 
 const router: IRouter = Router();
 
-function serializeUser(u: typeof usersTable.$inferSelect) {
-  return {
-    id: u.id,
-    email: u.email,
-    displayName: u.displayName,
-    workspace: u.workspace,
-    role: u.role,
-    organisation: u.organisation,
-    onboarded: u.onboarded,
-  };
-}
-
 router.get("/me", async (req, res): Promise<void> => {
-  res.json(serializeUser(currentUser(req)));
+  res.json(publicUser(currentUser(req)));
 });
 
 router.patch("/me", async (req, res): Promise<void> => {
@@ -36,7 +25,7 @@ router.patch("/me", async (req, res): Promise<void> => {
   const [updated] = await db.update(usersTable).set(patch).where(eq(usersTable.id, user.id)).returning();
   const d = diff(user as unknown as Record<string, unknown>, patch);
   await audit(req, { action: "profile.updated", entityType: "user", entityId: user.id, summary: "Updated profile", previous: d.previous, next: d.next });
-  res.json(serializeUser(updated!));
+  res.json(publicUser(updated!));
 });
 
 router.get("/service-status", async (_req, res): Promise<void> => {

@@ -11,6 +11,8 @@ export interface CaseShare {
   id: number;
   caseId: number;
   email: string;
+  /** @nullable */
+  username?: string | null;
   accessRole: CaseShareAccessRole;
   /** @nullable */
   note?: string | null;

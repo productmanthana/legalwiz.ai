@@ -21,7 +21,7 @@ const PERIOD_FIELDS: FieldDef[] = [
   { name: "endDate", label: "End", type: "date", required: true },
 ];
 const SHARE_FIELDS: FieldDef[] = [
-  { name: "email", label: "Email", type: "email", required: true, full: true },
+  { name: "username", label: "Username", required: true, full: true, hint: "The recipient must have a FINTRACE account." },
   { name: "accessRole", label: "Role", type: "select", options: [{ value: "reviewer", label: "Reviewer — read only" }, { value: "editor", label: "Editor — can edit financial data" }, { value: "investigator", label: "Investigator — read only, can raise queries" }], full: true },
   { name: "note", label: "Reason for sharing (logged)", type: "textarea" },
 ];
@@ -120,9 +120,9 @@ function Body({ c }: { c: Case }) {
               <div className="divide-y">
                 {shares.data.map((sh) => (
                   <div key={sh.id} className="flex items-center gap-3 py-2" data-testid={`row-share-${sh.id}`}>
-                    <div className="flex-1 min-w-0"><div className="text-sm truncate">{sh.email}</div><div className="text-[11px] text-muted-foreground">Shared {fdate(sh.createdAt)}{sh.note ? ` · ${sh.note}` : ""}</div></div>
+                    <div className="flex-1 min-w-0"><div className="text-sm truncate">{sh.username ?? sh.email}</div><div className="text-[11px] text-muted-foreground">Shared {fdate(sh.createdAt)}{sh.note ? ` · ${sh.note}` : ""}</div></div>
                     <Tag tone={sh.accessRole === "investigator" ? "brass" : sh.accessRole === "editor" ? "teal" : "muted"}>{human(sh.accessRole)}</Tag>
-                    <ConfirmButton title="Revoke access?" description={`${sh.email} will immediately lose access to this case.`} confirmLabel="Revoke"
+                    <ConfirmButton title="Revoke access?" description={`${sh.username ?? sh.email} will immediately lose access to this case.`} confirmLabel="Revoke"
                       onConfirm={() => rs.mutate({ shareId: sh.id }, { onSuccess: () => inv(getListCaseSharesQueryKey(caseId)), onError: fail("Revoke failed") })}
                       trigger={<Button size="sm" variant="ghost" data-testid={`button-revoke-${sh.id}`}>Revoke</Button>} />
                   </div>

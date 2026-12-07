@@ -8,7 +8,12 @@
 import type { CaseShareInputAccessRole } from './caseShareInputAccessRole';
 
 export interface CaseShareInput {
-  email: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$
+     */
+  username: string;
   accessRole: CaseShareInputAccessRole;
   /** @nullable */
   note?: string | null;

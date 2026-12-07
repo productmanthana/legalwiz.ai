@@ -10,6 +10,8 @@ import type { UserProfileWorkspace } from './userProfileWorkspace';
 
 export interface UserProfile {
   id: number;
+  /** @nullable */
+  username: string | null;
   email: string;
   displayName: string;
   /** client = accused/advocate/CA workspace; investigation = authorised officer workspace */

@@ -8,6 +8,7 @@ servers:
   - url: /api
     description: Base API path
 tags:
+  - name: auth
   - name: health
   - name: me
   - name: dashboard
@@ -26,6 +27,66 @@ tags:
   - name: audit
   - name: Storage
 paths:
+  /auth/session:
+    get:
+      operationId: getAuthSession
+      tags: [auth]
+      responses:
+        "200":
+          description: Current session, or null when signed out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    anyOf:
+                      - $ref: "#/components/schemas/UserProfile"
+                      - type: "null"
+  /auth/register:
+    post:
+      operationId: registerAccount
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Registration" }
+      responses:
+        "201":
+          description: Account created and session started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserProfile" }
+        "400": { description: Invalid username or password }
+        "409": { description: Username unavailable }
+        "429": { description: Too many attempts }
+  /auth/sign-in:
+    post:
+      operationId: signIn
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Credentials" }
+      responses:
+        "200":
+          description: Session started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserProfile" }
+        "400": { description: Invalid request }
+        "401": { description: Incorrect username or password }
+        "429": { description: Too many attempts }
+  /auth/sign-out:
+    post:
+      operationId: signOut
+      tags: [auth]
+      responses:
+        "204": { description: Session revoked }
+
   /healthz:
     get:
       operationId: healthCheck
@@ -1221,11 +1282,24 @@ components:
         objectPath: { type: string }
         metadata: { $ref: "#/components/schemas/UploadUrlRequest" }
 
+    Credentials:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 32, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$" }
+        password: { type: string, minLength: 1, maxLength: 128, writeOnly: true }
+    Registration:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 32, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$" }
+        password: { type: string, minLength: 12, maxLength: 128, writeOnly: true }
     UserProfile:
       type: object
-      required: [id, email, displayName, workspace, role, onboarded]
+      required: [id, username, email, displayName, workspace, role, onboarded]
       properties:
         id: { type: integer }
+        username: { type: ["string", "null"] }
         email: { type: string }
         displayName: { type: string }
         workspace:
@@ -1416,15 +1490,16 @@ components:
         id: { type: integer }
         caseId: { type: integer }
         email: { type: string }
+        username: { type: ["string", "null"] }
         accessRole: { type: string, enum: [editor, reviewer, investigator] }
         note: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
         createdBy: { type: ["string", "null"] }
     CaseShareInput:
       type: object
-      required: [email, accessRole]
+      required: [username, accessRole]
       properties:
-        email: { type: string, format: email }
+        username: { type: string, minLength: 3, maxLength: 32, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$" }
         accessRole: { type: string, enum: [editor, reviewer, investigator] }
         note: { type: ["string", "null"] }
 

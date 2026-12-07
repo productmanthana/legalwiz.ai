@@ -13,6 +13,7 @@ import {
   familyMembersTable,
   documentsTable,
   investigationQueriesTable,
+  usersTable,
 } from "@workspace/db";
 import {
   CreateCaseBody,
@@ -196,8 +197,10 @@ router.delete("/periods/:periodId", async (req, res): Promise<void> => {
 router.get("/cases/:caseId/shares", async (req, res): Promise<void> => {
   const ctx = await loadCase(req, res, intParam(req, "caseId"));
   if (!ctx) return;
-  const rows = await db.select().from(caseSharesTable).where(eq(caseSharesTable.caseId, ctx.c.id)).orderBy(caseSharesTable.createdAt);
-  res.json(rows);
+  const rows = await db.select({ share: caseSharesTable, username: usersTable.username })
+    .from(caseSharesTable).leftJoin(usersTable, eq(caseSharesTable.recipientUserId, usersTable.id))
+    .where(eq(caseSharesTable.caseId, ctx.c.id)).orderBy(caseSharesTable.createdAt);
+  res.json(rows.map(({ share, username }) => ({ ...share, username })));
 });
 
 router.post("/cases/:caseId/shares", async (req, res): Promise<void> => {
@@ -208,19 +211,24 @@ router.post("/cases/:caseId/shares", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const email = parsed.data.email.trim().toLowerCase();
-  if (email === ctx.user.email.toLowerCase()) {
+  const username = parsed.data.username.trim().toLowerCase();
+  const [recipient] = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (!recipient) {
+    res.status(400).json({ error: "No account has that username. Ask the recipient to create an account first." });
+    return;
+  }
+  if (recipient.id === ctx.user.id) {
     res.status(400).json({ error: "You already own this case" });
     return;
   }
-  const [dup] = await db.select().from(caseSharesTable).where(and(eq(caseSharesTable.caseId, ctx.c.id), eq(caseSharesTable.email, email)));
+  const [dup] = await db.select().from(caseSharesTable).where(and(eq(caseSharesTable.caseId, ctx.c.id), eq(caseSharesTable.recipientUserId, recipient.id)));
   if (dup) {
-    res.status(409).json({ error: "This case is already shared with that email. Revoke the existing share to change the role." });
+    res.status(409).json({ error: "This case is already shared with that user. Revoke the existing share to change the role." });
     return;
   }
   const [s] = await db
     .insert(caseSharesTable)
-    .values({ caseId: ctx.c.id, email, accessRole: parsed.data.accessRole, note: parsed.data.note ?? null, createdBy: ctx.user.displayName })
+    .values({ caseId: ctx.c.id, recipientUserId: recipient.id, email: "", accessRole: parsed.data.accessRole, note: parsed.data.note ?? null, createdBy: ctx.user.displayName })
     .returning();
   await audit(req, {
     caseId: ctx.c.id,
@@ -228,10 +236,10 @@ router.post("/cases/:caseId/shares", async (req, res): Promise<void> => {
     action: "case.shared",
     entityType: "case_share",
     entityId: s!.id,
-    summary: `Shared case with ${email} as ${parsed.data.accessRole}`,
-    next: { email, accessRole: parsed.data.accessRole, note: parsed.data.note ?? null },
+    summary: `Shared case with ${username} as ${parsed.data.accessRole}`,
+    next: { username, accessRole: parsed.data.accessRole, note: parsed.data.note ?? null },
   });
-  res.status(201).json(s);
+  res.status(201).json({ ...s, username });
 });
 
 router.delete("/shares/:shareId", async (req, res): Promise<void> => {
@@ -243,7 +251,7 @@ router.delete("/shares/:shareId", async (req, res): Promise<void> => {
   const ctx = await loadCase(req, res, s.caseId, "owner");
   if (!ctx) return;
   await db.delete(caseSharesTable).where(eq(caseSharesTable.id, s.id));
-  await audit(req, { caseId: ctx.c.id, caseTitle: ctx.c.title, action: "case.share_revoked", entityType: "case_share", entityId: s.id, summary: `Revoked access for ${s.email} (${s.accessRole})`, previous: s });
+  await audit(req, { caseId: ctx.c.id, caseTitle: ctx.c.title, action: "case.share_revoked", entityType: "case_share", entityId: s.id, summary: `Revoked ${s.accessRole} access`, previous: s });
   res.sendStatus(204);
 });
 
