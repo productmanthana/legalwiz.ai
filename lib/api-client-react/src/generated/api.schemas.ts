@@ -2169,20 +2169,14 @@ export interface AssistantMessage {
 }
 
 /**
- * Answer language: English (default) or Kannada
+ * Answer language code, e.g. en, hi, kn, ta, te, ml, mr, bn, gu, pa, or, ur (default en)
  */
-export type AssistantQuestionLanguage = typeof AssistantQuestionLanguage[keyof typeof AssistantQuestionLanguage];
-
-
-export const AssistantQuestionLanguage = {
-  en: 'en',
-  kn: 'kn',
-} as const;
+export type AssistantQuestionLanguage = string;
 
 export interface AssistantQuestion {
   /** @minLength 1 */
   message: string;
-  /** Answer language: English (default) or Kannada */
+  /** Answer language code, e.g. en, hi, kn, ta, te, ml, mr, bn, gu, pa, or, ur (default en) */
   language?: AssistantQuestionLanguage;
 }
 

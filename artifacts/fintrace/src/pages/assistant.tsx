@@ -1,58 +1,44 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Redirect, useLocation, useParams } from "wouter";
-import { Send, Loader2, Bot, CloudOff, Download } from "lucide-react";
+import { Send, Bot } from "lucide-react";
 import { useListAssistantMessages, useAskAssistant, useListCases, useGetCase, getGetCaseQueryKey, getListAssistantMessagesQueryKey, type Case } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { LoadingRows, ErrorState, EmptyState, Tag, useInvalidate, Notice, PageHeader, nativeSelect } from "@/components/common";
-import { Markdown } from "@/components/markdown";
+import { LoadingRows, ErrorState, EmptyState, useInvalidate, Notice, PageHeader, nativeSelect } from "@/components/common";
 import { fdatetime, human, errMsg } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { downloadFile } from "@/lib/download";
 import { JudgmentChat } from "@/components/judgment-chat";
-import { SourcePages } from "@/components/source-pages";
+import { AssistantAnswer } from "@/components/assistant-answer";
 import { LegalAgentStatus } from "@/components/legal-agent-status";
-import { KanoonAttribution } from "@/components/kanoon-attribution";
 
 const PROMPTS = ["Show every debit and credit with Jayappa across all years.", "Which credits above ₹2 lakh are still unclassified?", "Summarise cash deposits by financial year.", "What explains the largest asset acquired in the check period?", "Which family members have no documented income?"];
 
 
-const EXPORTS = [{ f: "xlsx", label: "Excel" }, { f: "docx", label: "Word" }, { f: "pdf", label: "PDF" }];
+const LANGS: { v: string; label: string }[] = [
+  { v: "en", label: "English" },
+  { v: "hi", label: "हिन्दी (Hindi)" },
+  { v: "kn", label: "ಕನ್ನಡ (Kannada)" },
+  { v: "ta", label: "தமிழ் (Tamil)" },
+  { v: "te", label: "తెలుగు (Telugu)" },
+  { v: "ml", label: "മലയാളം (Malayalam)" },
+  { v: "mr", label: "मराठी (Marathi)" },
+  { v: "bn", label: "বাংলা (Bengali)" },
+  { v: "gu", label: "ગુજરાતી (Gujarati)" },
+  { v: "pa", label: "ਪੰਜਾਬੀ (Punjabi)" },
+  { v: "or", label: "ଓଡ଼ିଆ (Odia)" },
+  { v: "ur", label: "اردو (Urdu)" },
+];
+const langLabel = (v: string) => LANGS.find((l) => l.v === v)?.label ?? "English";
 
-function ExportLinks({ caseId, messageId }: { caseId: number; messageId: number }) {
-  const { toast } = useToast();
-  const [busy, setBusy] = useState<string | null>(null);
-  const get = async (f: string) => {
-    setBusy(f);
-    try { await downloadFile(`${import.meta.env.BASE_URL}api/cases/${caseId}/assistant/messages/${messageId}/export?format=${f}`); }
-    catch (e) { toast({ title: "Download failed", description: errMsg(e), variant: "destructive" }); }
-    finally { setBusy(null); }
-  };
+function LanguageToggle({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t">
-      <span className="text-[11px] text-muted-foreground mr-1 inline-flex items-center gap-1"><Download className="h-3 w-3" />Download</span>
-      {EXPORTS.map(({ f, label }) => (
-        <button key={f} type="button" onClick={() => get(f)} disabled={busy !== null}
-          className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-0.5 text-[11px] font-medium hover:border-primary hover:text-primary disabled:opacity-60" data-testid={`link-export-answer-${f}`}>{busy === f && <Loader2 className="h-3 w-3 animate-spin" />}{label}</button>
-      ))}
-    </div>
-  );
-}
-
-type Lang = "en" | "kn";
-const LANGS: { v: Lang; label: string }[] = [{ v: "en", label: "English" }, { v: "kn", label: "ಕನ್ನಡ" }];
-
-function LanguageToggle({ value, onChange }: { value: Lang; onChange: (v: Lang) => void }) {
-  return (
-    <div className="flex items-center gap-2 px-4 py-2 border-b">
-      <span className="text-[11px] text-muted-foreground">Answer language</span>
-      <div className="inline-flex rounded-md border p-0.5 bg-muted/40" role="radiogroup" aria-label="Answer language">
-        {LANGS.map((l) => (
-          <button key={l.v} type="button" role="radio" aria-checked={value === l.v} onClick={() => onChange(l.v)} data-testid={`button-lang-${l.v}`}
-            className={cn("px-2.5 py-0.5 text-xs rounded font-medium", value === l.v ? "bg-card shadow-xs text-primary" : "text-muted-foreground hover:text-foreground")}>{l.label}</button>
-        ))}
-      </div>
+    <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b">
+      <label htmlFor="answer-language" className="text-[11px] text-muted-foreground">Answer language</label>
+      <select id="answer-language" className={cn(nativeSelect, "w-52")} value={value} onChange={(e) => onChange(e.target.value)} data-testid="select-answer-language">
+        {LANGS.map((l) => <option key={l.v} value={l.v}>{l.label}</option>)}
+      </select>
+      <span className="text-[11px] text-muted-foreground">New answers are written in this language; use Convert on an older answer to rewrite it.</span>
     </div>
   );
 }
@@ -63,8 +49,8 @@ function Body({ c }: { c: Case }) {
   const ask = useAskAssistant();
   const inv = useInvalidate(); const { toast } = useToast();
   const [msg, setMsg] = useState(""); const [pending, setPending] = useState<string | null>(null);
-  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem("assistant-lang") === "kn" ? "kn" : "en"));
-  const setLang = (v: Lang) => { setLangState(v); localStorage.setItem("assistant-lang", v); };
+  const [lang, setLangState] = useState<string>(() => localStorage.getItem("assistant-lang") || "en");
+  const setLang = (v: string) => { setLangState(v); localStorage.setItem("assistant-lang", v); };
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [q.data?.length, pending]);
   const send = (text: string) => {
@@ -90,14 +76,14 @@ function Body({ c }: { c: Case }) {
             <>
               {q.data?.map((m) => (
                 <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")} data-testid={`message-${m.id}`}>
-                  <div className={cn("max-w-[85%] min-w-0 rounded-lg px-3.5 py-2.5", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted/60 border")}>
-                    {m.role !== "user" && m.available === false && <div className="flex items-center gap-2 mb-1.5"><Tag><CloudOff className="h-3 w-3" />AI unavailable</Tag></div>}
-                    {m.role === "user" ? <div className="text-sm whitespace-pre-wrap">{m.content}</div> : <Markdown content={m.content} />}
-                    {m.role !== "user" && /indiankanoon\.org|legal-kanoon\/doc/.test(m.content) && <KanoonAttribution className="mt-2" />}
-                    {!!m.citations?.length && <SourcePages citations={m.citations} />}
-                    <div className={cn("text-[10px] mt-1.5", m.role === "user" ? "text-primary-foreground/60" : "text-muted-foreground")}>{fdatetime(m.createdAt)}</div>
-                    {m.role !== "user" && m.available !== false && <ExportLinks caseId={caseId} messageId={m.id} />}
-                  </div>
+                  {m.role === "user" ? (
+                    <div className="max-w-[85%] min-w-0 rounded-lg px-3.5 py-2.5 bg-primary text-primary-foreground">
+                      <div className="text-sm whitespace-pre-wrap">{m.content}</div>
+                      <div className="text-[10px] mt-1.5 text-primary-foreground/60">{fdatetime(m.createdAt)}</div>
+                    </div>
+                  ) : (
+                    <AssistantAnswer caseId={caseId} m={m} lang={lang} langLabel={langLabel(lang)} onChanged={() => inv(getListAssistantMessagesQueryKey(caseId))} />
+                  )}
                 </div>
               ))}
               {pending && <>

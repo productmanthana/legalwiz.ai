@@ -15,7 +15,7 @@ import {
 import { AskAssistantBody } from "@workspace/api-zod";
 import { intParam, loadCase } from "../lib/access";
 import { audit } from "../lib/audit";
-import { aiConfigured, completeJsonWithTools, GUARDRAILS } from "../lib/ai";
+import { aiConfigured, completeJson, completeJsonWithTools, GUARDRAILS } from "../lib/ai";
 import { assistantTools } from "../lib/assistantTools";
 import { expandStatementMarkers } from "../lib/statementTables";
 import { blindSpots, daCalculation } from "../lib/schedules";
@@ -26,6 +26,7 @@ import { answerReport } from "../lib/assistantExport";
 import { buildLegalDoc } from "../lib/legalDraft";
 import { renderLegalDocx, renderLegalPdf } from "../lib/legalRender";
 import { addJudgmentLinks } from "../lib/judgmentLinks";
+import { LANGUAGE_NAMES } from "../lib/languages";
 import { renderXlsx } from "../lib/reports";
 
 const router: IRouter = Router();
@@ -41,6 +42,76 @@ router.get("/cases/:caseId/assistant/messages", async (req, res): Promise<void> 
     .where(and(eq(assistantMessagesTable.caseId, ctx.c.id), eq(assistantMessagesTable.userId, ctx.user.id)))
     .orderBy(asc(assistantMessagesTable.id));
   res.json(rows.map(({ userId: _u, ...m }) => m));
+});
+
+/** The user's own correction of an answer. The question, citations and answer position stay as they are. */
+router.patch("/cases/:caseId/assistant/messages/:messageId", async (req, res): Promise<void> => {
+  const ctx = await loadCase(req, res, intParam(req, "caseId"));
+  if (!ctx) return;
+  const content = String(req.body?.content ?? "").trim();
+  if (!content) {
+    res.status(400).json({ error: "content must not be empty" });
+    return;
+  }
+  const [m] = await db
+    .select()
+    .from(assistantMessagesTable)
+    .where(and(eq(assistantMessagesTable.id, intParam(req, "messageId")), eq(assistantMessagesTable.caseId, ctx.c.id), eq(assistantMessagesTable.userId, ctx.user.id), eq(assistantMessagesTable.role, "assistant")));
+  if (!m) {
+    res.status(404).json({ error: "Answer not found" });
+    return;
+  }
+  const [u] = await db.update(assistantMessagesTable).set({ content }).where(eq(assistantMessagesTable.id, m.id)).returning();
+  await audit(req, { caseId: ctx.c.id, caseTitle: ctx.c.title, action: "assistant.edited", entityType: "assistant_message", entityId: m.id, summary: "Edited an AI assistant answer", previous: { content: m.content.slice(0, 2000) }, next: { content: content.slice(0, 2000) } });
+  const { userId: _u, ...rest } = u!;
+  res.json(rest);
+});
+
+/** Rewrites an existing answer in another language, keeping its structure, figures and links. */
+router.post("/cases/:caseId/assistant/messages/:messageId/convert", async (req, res): Promise<void> => {
+  const ctx = await loadCase(req, res, intParam(req, "caseId"));
+  if (!ctx) return;
+  const code = String(req.body?.language ?? "en");
+  const target = LANGUAGE_NAMES[code];
+  if (!target) {
+    res.status(400).json({ error: "Unsupported language" });
+    return;
+  }
+  const [m] = await db
+    .select()
+    .from(assistantMessagesTable)
+    .where(and(eq(assistantMessagesTable.id, intParam(req, "messageId")), eq(assistantMessagesTable.caseId, ctx.c.id), eq(assistantMessagesTable.userId, ctx.user.id), eq(assistantMessagesTable.role, "assistant")));
+  if (!m) {
+    res.status(404).json({ error: "Answer not found" });
+    return;
+  }
+  if (!aiConfigured()) {
+    res.status(503).json({ error: "The AI service is not configured." });
+    return;
+  }
+  try {
+    const out = await completeJson<{ answer?: string }>(
+      `You convert an existing legal-research answer, written for an Indian case file, into another language. Rules:
+- Translate the whole answer faithfully into ${target}. Do not add, remove, summarise or explain anything.
+- Keep the Markdown structure exactly as it is: the same headings (translated), the same tables with the same rows, columns and order, the same bullet and numbered lists, and the same bold labels.
+- Keep names of people, case names, courts, documents, dates, times, amounts, section numbers, exhibit numbers and reference numbers exactly as written.
+- Keep every link and URL unchanged, including "[Judgment copy (PDF)](...)" links and Indian Kanoon links.
+- Keep the opening "In short" summary first and translate it too.
+Return JSON: {"answer": string}`,
+      `Convert this answer into ${target}.
+
+ANSWER:\n${m.content}`,
+    );
+    const content = out.answer?.trim();
+    if (!content) throw new Error("The model returned no answer.");
+    const [u] = await db.update(assistantMessagesTable).set({ content }).where(eq(assistantMessagesTable.id, m.id)).returning();
+    await audit(req, { caseId: ctx.c.id, caseTitle: ctx.c.title, action: "assistant.converted", entityType: "assistant_message", entityId: m.id, summary: `Converted an AI assistant answer to ${target}` });
+    const { userId: _u, ...rest } = u!;
+    res.json(rest);
+  } catch (err) {
+    req.log.error({ err }, "Answer conversion failed");
+    res.status(502).json({ error: "The answer could not be converted. Please try again." });
+  }
 });
 
 router.post("/cases/:caseId/assistant/messages", async (req, res): Promise<void> => {
@@ -129,6 +200,12 @@ router.post("/cases/:caseId/assistant/messages", async (req, res): Promise<void>
   // At most 5 paid Indian Kanoon searches per answer; repeats inside a day are cached and free.
   const kanoonBudget = kanoonConfigured() ? newKanoonBudget(ctx.user.id, 5) : undefined;
   const { tools, tables, judgments: onlineJudgments } = assistantTools(docText.allPages, txns, kanoonBudget);
+  const language = parsed.data.language ?? "en";
+  const languageName = LANGUAGE_NAMES[language] ?? "English";
+  const languageRule =
+    language === "en"
+      ? 'LANGUAGE: Write the answer in English. Many case documents are in Kannada: whenever you use, quote or summarise a Kannada passage, give it in English (use the passage\'s "English translation" section when present, otherwise translate it yourself faithfully). When the user asks to translate or convert a document into English, give the complete English translation of every page of that document, all of its text including handwritten entries, form fields, stamps and seals, in the original order, keeping names, numbers, amounts and dates exactly as written, and mark unreadable parts [illegible]; in that case still end with the judicial precedents section.\n'
+      : `LANGUAGE: Write the whole answer (headings, paragraphs, table headers and remarks) in ${languageName}. Keep case names, court names, document names, dates, amounts and reference numbers in English exactly as they appear, and keep the [[S..]] markers unchanged. Many case documents are in Kannada or English: quote and summarise them in ${languageName}, and when the user asks for a translation give the complete translation of every page, marking unreadable parts [illegible]. When the user explicitly asks for a translation into another named language, give that translation in that language.\n`;
   const convo = history.slice(-10).map((m) => `${m.role.toUpperCase()}: ${m.content}`).join("\n\n");
 
   try {
@@ -174,7 +251,7 @@ STATEMENT FORMAT — use it whenever the user asks for a statement, schedule, mo
 7. The judicial precedents section (see above for its heading).
 Number Parts only for the sources that exist. Write Indian digit grouping without "Rs." inside tables whose header says (₹).
 Quote them with the document name and page (e.g. "Sale deed, p. 4"). Passages "read by vision model" were transcribed from scanned pages or images and must be checked against the original.
-${parsed.data.language === "kn" ? "" : 'LANGUAGE: Write the answer in English. Many case documents are in Kannada: whenever you use, quote or summarise a Kannada passage, give it in English (use the passage\'s "English translation" section when present, otherwise translate it yourself faithfully). When the user asks to translate or convert a document into English, give the complete English translation of every page of that document, all of its text including handwritten entries, form fields, stamps and seals, in the original order, keeping names, numbers, amounts and dates exactly as written, and mark unreadable parts [illegible]; in that case still end with the judicial precedents section.\n'}${parsed.data.language === "kn" ? 'LANGUAGE: Write the whole answer (headings, paragraphs, table headers and remarks) in Kannada (ಕನ್ನಡ). Keep case names, court names, document names, dates, amounts and reference numbers in English exactly as they appear, and keep the [[S..]] markers unchanged.\n' : ""}Return JSON: {"answer": string, "citations": [{"kind": "transaction"|"document"|"asset"|"legal_reference"|"ledger_entry", "id": number, "page"?: number}]} citing the records you relied on by id (for a document passage use its documentId and page).`,
+${languageRule}Return JSON: {"answer": string, "citations": [{"kind": "transaction"|"document"|"asset"|"legal_reference"|"ledger_entry", "id": number, "page"?: number}]} citing the records you relied on by id (for a document passage use its documentId and page).`,
       `CASE DATA:\n${JSON.stringify(context)}\n\nCONVERSATION:\n${convo}`,
       tools,
       14,

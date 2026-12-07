@@ -2676,7 +2676,7 @@ export const AskAssistantParams = zod.object({
 
 export const AskAssistantBody = zod.object({
   "message": zod.string().min(1),
-  "language": zod.enum(['en', 'kn']).optional().describe('Answer language: English (default) or Kannada')
+  "language": zod.string().min(2).max(8).optional().describe('Answer language code, e.g. en, hi, kn, ta, te, ml, mr, bn, gu, pa, or, ur (default en)')
 })
 
 export const AskAssistantResponse = zod.object({
