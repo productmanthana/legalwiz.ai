@@ -156,8 +156,8 @@ export default function Landing() {
       <section id="agents" className="max-w-6xl mx-auto px-6 py-20">
         <div className="flex items-end justify-between gap-6 flex-wrap">
           <div>
-            <div className="text-[11px] uppercase tracking-[0.14em] text-[hsl(var(--teal))] font-semibold">AI agents</div>
-            <h2 className="text-3xl md:text-4xl font-medium mt-2 max-w-2xl">A bench of 35+ specialists working every matter.</h2>
+            <div className="text-[11px] uppercase tracking-[0.14em] text-[hsl(var(--teal))] font-semibold">35+ AI agents</div>
+            <h2 className="text-3xl md:text-4xl font-medium mt-2 max-w-2xl">A bench of AI agents working every matter.</h2>
           </div>
           <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">Each agent has one job and shows its working. Output stays an AI suggestion until a person approves it.</p>
         </div>
