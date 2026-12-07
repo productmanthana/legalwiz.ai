@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CalendarDays, Gavel, Newspaper, MapPin } from "lucide-react";
-import { KanoonAttribution } from "@/components/kanoon-attribution";
 import { cn } from "@/lib/utils";
 
 type Judgment = { court: string; title: string; date: string | null; url: string; summary: string | null; query: string };
@@ -114,11 +113,6 @@ export function LatestFeed() {
               {states.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
-        </div>
-
-        {/* The official "powered by IKanoon" mark sits above the results, as their terms require. */}
-        <div className="flex justify-end px-5 pt-2">
-          <KanoonAttribution />
         </div>
 
         <div className="px-5 pb-4 pt-2 min-h-[190px]">
