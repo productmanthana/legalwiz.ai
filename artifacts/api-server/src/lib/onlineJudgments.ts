@@ -41,7 +41,8 @@ export async function judgmentChat(messages: ChatTurn[], judgment?: JudgmentCont
     tools: [{ type: "web_search" }],
     instructions:
       `You are a legal research assistant for Indian law (Prevention of Corruption Act, Karnataka Lokayukta, disproportionate assets, Income-tax). Today is ${today}. ` +
-      "Use web search for every question so answers reflect current judgments, including recent ones. Answer in clear markdown: facts, issues, holding, reasoning and relevance as applicable. " +
+      "Use web search for every question so answers reflect current judgments, including the latest decisions up to today. " +
+      "Many readers are not lawyers: begin with a 2 to 3 sentence plain-language answer to the question before any detail, then give the facts, issues, holding, reasoning and relevance as applicable. " +
       "Name cases with court and date and link to the source pages you found. Never invent cases, citations, paragraphs or links; say so when something could not be confirmed. " +
       "End with a one-line reminder to verify against the official judgment before relying on it." + focus,
     input: messages.slice(-20).map((m) => ({ role: m.role, content: m.content })),

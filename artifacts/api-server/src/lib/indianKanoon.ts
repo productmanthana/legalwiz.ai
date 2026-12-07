@@ -43,6 +43,8 @@ export type KanoonFilters = {
   cite?: string;
   author?: string;
   bench?: string;
+  /** "mostrecent" lists the latest judgments first; omitted means relevance order. */
+  sortBy?: "mostrecent";
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,7 +56,11 @@ export function kanoonFiltersFrom(q: Record<string, unknown>): KanoonFilters {
     const v = s(k);
     return v && ISO_DATE.test(v) ? v : undefined;
   };
-  return { doctypes: s("doctypes"), fromDate: date("from"), toDate: date("to"), title: s("title"), cite: s("cite"), author: s("author"), bench: s("bench") };
+  const sort = s("sort");
+  return {
+    doctypes: s("doctypes"), fromDate: date("from"), toDate: date("to"), title: s("title"), cite: s("cite"), author: s("author"), bench: s("bench"),
+    ...(sort === "mostrecent" ? { sortBy: "mostrecent" as const } : {}),
+  };
 }
 
 /** The secret is stored as `indiankanoon`; the conventional name is accepted too. */
@@ -172,7 +178,7 @@ export async function searchKanoon(query: string, opts: { page?: number; userId?
   const page = Math.max(0, Math.floor(opts.page ?? 0));
   const f = opts.filters ?? {};
   const maxCites = opts.maxCites ? Math.min(50, Math.max(1, Math.floor(opts.maxCites))) : 0;
-  const queryKey = `search:${norm(query)}:${page}:${f.doctypes ?? ""}:${f.fromDate ?? ""}:${f.toDate ?? ""}:${norm(f.title ?? "")}:${norm(f.cite ?? "")}:${norm(f.author ?? "")}:${norm(f.bench ?? "")}:${maxCites}`;
+  const queryKey = `search:${norm(query)}:${page}:${f.doctypes ?? ""}:${f.fromDate ?? ""}:${f.toDate ?? ""}:${norm(f.title ?? "")}:${norm(f.cite ?? "")}:${norm(f.author ?? "")}:${norm(f.bench ?? "")}:${f.sortBy ?? ""}:${maxCites}`;
 
   const [hit] = await db
     .select()
@@ -195,6 +201,7 @@ export async function searchKanoon(query: string, opts: { page?: number; userId?
   if (f.cite) parts.push(`cite:${f.cite}`);
   if (f.author) parts.push(`author:${f.author}`);
   if (f.bench) parts.push(`bench:${f.bench}`);
+  if (f.sortBy) parts.push(`sortby:${f.sortBy}`);
 
   const params = new URLSearchParams({ pagenum: String(page) });
   if (maxCites) params.set("maxcites", String(maxCites));

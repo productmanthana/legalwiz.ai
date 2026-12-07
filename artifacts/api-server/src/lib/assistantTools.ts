@@ -125,6 +125,7 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
           description:
             "Searches Indian Kanoon — the Supreme Court, every High Court and the tribunals — for real judgments. Use it to support the judicial-precedents section with judgments that actually exist, and whenever the user asks what the courts have held. " +
             `You may call it at most ${kanoon.remaining} time(s) in this answer: make each query count, then answer with what you have. Results are cached for a day, so repeating the same query is free. ` +
+            "Results are newest first by default. When the user asks about recent or latest law, also pass fromDate (one year back) so this year's decisions are found. " +
             "Returns case name, court, date and a short excerpt. Never invent a citation: quote only what the tool returned.",
           parameters: {
             type: "object",
@@ -137,6 +138,7 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
               author: { type: "string", description: "Judgments written by this judge, e.g. \"arijit pasayat\"" },
               bench: { type: "string", description: "Judgments where this judge sat on the bench" },
               title: { type: "string", description: "Words that must appear in the case title" },
+              sortBy: { type: "string", enum: ["mostrecent", "relevance"], description: "mostrecent (default) lists the latest judgments first; use relevance only for a leading case on a principle" },
             },
             required: ["query"],
           },
@@ -151,7 +153,7 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
             try {
               const r = await searchKanoon(query || cite, {
                 userId: kanoon.userId,
-                filters: { doctypes: str("doctypes"), fromDate: date("fromDate"), toDate: date("toDate"), cite: cite || undefined, author: str("author"), bench: str("bench"), title: str("title") },
+                filters: { doctypes: str("doctypes"), fromDate: date("fromDate"), toDate: date("toDate"), cite: cite || undefined, author: str("author"), bench: str("bench"), title: str("title"), ...(str("sortBy") === "relevance" ? {} : { sortBy: "mostrecent" as const }) },
               });
               return { query, cached: r.cached, found: r.found, results: r.results.slice(0, 10).map((x) => ({ tid: x.tid, title: x.title, court: x.court, date: x.date, excerpt: x.summary, url: x.url })) };
             } catch (e) {

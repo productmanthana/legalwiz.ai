@@ -18,7 +18,8 @@ const EMPTY: Filters = { doctypes: "", from: "", to: "", cite: "", author: "", j
 type State = { loading: boolean; q?: string; results?: OnlineJudgment[]; found?: number; error?: string; cached?: boolean; source?: string; page?: number };
 
 function queryString(term: string, f: Filters, page: number): string {
-  const p = new URLSearchParams({ q: term });
+  // Newest first, so judgments up to today appear before older decisions.
+  const p = new URLSearchParams({ q: term, sort: "mostrecent" });
   if (f.doctypes) p.set("doctypes", f.doctypes);
   if (f.from) p.set("from", f.from);
   if (f.to) p.set("to", f.to);
