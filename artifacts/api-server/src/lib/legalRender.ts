@@ -307,7 +307,8 @@ export async function renderLegalDocx(d: LegalDoc): Promise<Buffer> {
     title: d.title,
     sections: [
       {
-        properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+        // A4 portrait (11906 × 16838 twips), one-inch margins.
+        properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
         footers: {
           default: new Footer({
             children: [

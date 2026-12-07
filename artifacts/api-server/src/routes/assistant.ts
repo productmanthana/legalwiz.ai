@@ -121,7 +121,7 @@ router.post("/cases/:caseId/assistant/messages", async (req, res): Promise<void>
   };
   // At most 5 paid Indian Kanoon searches per answer; repeats inside a day are cached and free.
   const kanoonBudget = kanoonConfigured() ? newKanoonBudget(ctx.user.id, 5) : undefined;
-  const { tools, tables } = assistantTools(docText.allPages, txns, kanoonBudget);
+  const { tools, tables, judgments: onlineJudgments } = assistantTools(docText.allPages, txns, kanoonBudget);
   const convo = history.slice(-10).map((m) => `${m.role.toUpperCase()}: ${m.content}`).join("\n\n");
 
   try {
@@ -136,6 +136,7 @@ STANDARD INDIAN LEGAL FORM — answers are exported to PDF/Word and filed, so wh
 - A pleading ends with "## Prayer" (the exact relief sought); an affidavit adds its verification; an internal note ends with the conclusion.
 - Do NOT write the cause title, "Yours faithfully", the signature block, "Place:", "Date:", a verification or page furniture yourself — the export inserts them from the case record.
 - A brief note or opinion: subject, facts in date order, analysis under headings, conclusion — no court heading.
+JUDGMENT COPIES: when the user asks for a judgment copy, the case name, or "the above judgment", name the case (court and date) in one line and say the copy downloads as a PDF from the link below. The server automatically appends a direct "Judgment copy (PDF)" download link to every case bullet in the final precedents section, so never tell the reader to open another screen, use the browser's Print → Save as PDF, or copy the full judgment text into the answer. Only say a copy is unavailable when no judgment was found.
 LATEST LAW, UP TO TODAY: never rely only on old judgments. Whenever the answer uses case law, call search_judgments with sortBy "mostrecent" and fromDate set to one year before today (YYYY-MM-DD) so this year's and last year's decisions are included, then list the judgments newest first with their decision dates. If the newest judgment is older than that, say so in one line ("No decision after <year> was found on this point") instead of presenting only old cases.
 documentPassages hold text of the case's uploaded documents, one entry per page. When documentTextIsComplete is true they are the COMPLETE text of every page of every document: answer from all of them, and for totals or lists go through every page and every matching entry. When it is false they are only the best-matching excerpts: say so in one short sentence.
 When the question asks for data, totals, lists or schedules, present the itemised entries as a Markdown table (with date, document, page, description and amount columns where available) followed by the total row.
@@ -185,7 +186,12 @@ ${parsed.data.language === "kn" ? "" : 'LANGUAGE: Write the answer in English. M
       else if (!label) dropped++;
     }
     let answer = expandStatementMarkers(out.answer?.trim() || "No answer was produced.", tables).replace(/\n{3,}/g, "\n\n");
-    answer = addJudgmentLinks(answer, judgments, parsed.data.language === "kn" ? "ತೀರ್ಪಿನ ಪ್ರತಿ" : "Judgment copy");
+    answer = addJudgmentLinks(
+      answer,
+      judgments,
+      parsed.data.language === "kn" ? "ತೀರ್ಪಿನ ಪ್ರತಿ" : "Judgment copy",
+      [...onlineJudgments].map(([tid, title]) => ({ tid, title })),
+    );
     if (dropped > 0) answer += `\n\n_${dropped} citation(s) were removed because they did not match records in this case._`;
     const msg = await save(answer, citations, true);
     await audit(req, { caseId, caseTitle: ctx.c.title, action: "assistant.asked", entityType: "assistant_message", entityId: msg.id, summary: `Asked the AI assistant: ${parsed.data.message.slice(0, 120)}` });

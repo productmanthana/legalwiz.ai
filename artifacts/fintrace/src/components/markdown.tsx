@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 
 function inline(text: string): ReactNode[] {
-  const parts = text.split(/(\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  const parts = text.split(/(\[[^\]]+\]\((?:https?:\/\/|\/)[^)\s]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
   return parts.map((p, i) => {
-    const link = p.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+    const link = p.match(/^\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]+)\)$/);
+    // Root-relative links (e.g. a judgment PDF) download in place instead of opening another screen.
+    if (link && link[2].startsWith("/")) return <a key={i} href={link[2]} download className="text-[hsl(var(--teal))] underline underline-offset-2 hover:opacity-80 whitespace-nowrap">{link[1]}</a>;
     if (link) return <a key={i} href={link[2]} target="_blank" rel="noopener noreferrer" className="text-[hsl(var(--teal))] underline underline-offset-2 hover:opacity-80 whitespace-nowrap">{link[1]}</a>;
     if (p.startsWith("**") && p.endsWith("**")) return <strong key={i}>{p.slice(2, -2)}</strong>;
     if (p.startsWith("`") && p.endsWith("`")) return <code key={i} className="num text-[12px] bg-muted px-1 rounded">{p.slice(1, -1)}</code>;

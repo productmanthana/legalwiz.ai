@@ -9,6 +9,7 @@ import { errMsg } from "@/lib/format";
 import { AskAiButton } from "@/components/judgment-chat";
 import { KanoonDocDialog, type KanoonDocRef } from "@/components/kanoon-doc-dialog";
 import { KANOON_COURT_GROUPS } from "@/lib/kanoon-filters";
+import { KanoonAttribution } from "@/components/kanoon-attribution";
 
 type OnlineJudgment = { tid?: string; title: string; court: string | null; date: string | null; url: string; summary: string | null };
 
@@ -133,6 +134,8 @@ export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded:
           <span>Combine words with <b>ANDD</b>, <b>ORR</b>, <b>NOTT</b> (capitalised, spaces around). NCLT/NCLAT are not covered by Indian Kanoon.</span>
           {!!filterCount && <Button size="sm" variant="ghost" className="h-6 ml-auto" onClick={() => setFilters(EMPTY)} data-testid="button-clear-filters"><X />Clear filters</Button>}
         </div>
+
+        <div className="mb-2"><KanoonAttribution /></div>
 
         {state.loading && !shown ? <p className="text-sm text-muted-foreground">Searching Indian Kanoon for “{state.q}”…</p>
           : state.error ? <p className="text-sm text-destructive">{state.error}</p>

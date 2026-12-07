@@ -13,6 +13,7 @@ import { downloadFile } from "@/lib/download";
 import { JudgmentChat } from "@/components/judgment-chat";
 import { SourcePages } from "@/components/source-pages";
 import { LegalAgentStatus } from "@/components/legal-agent-status";
+import { KanoonAttribution } from "@/components/kanoon-attribution";
 
 const PROMPTS = ["Show every debit and credit with Jayappa across all years.", "Which credits above ₹2 lakh are still unclassified?", "Summarise cash deposits by financial year.", "What explains the largest asset acquired in the check period?", "Which family members have no documented income?"];
 
@@ -92,6 +93,7 @@ function Body({ c }: { c: Case }) {
                   <div className={cn("max-w-[85%] min-w-0 rounded-lg px-3.5 py-2.5", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted/60 border")}>
                     {m.role !== "user" && m.available === false && <div className="flex items-center gap-2 mb-1.5"><Tag><CloudOff className="h-3 w-3" />AI unavailable</Tag></div>}
                     {m.role === "user" ? <div className="text-sm whitespace-pre-wrap">{m.content}</div> : <Markdown content={m.content} />}
+                    {m.role !== "user" && /indiankanoon\.org|legal-kanoon\/doc/.test(m.content) && <KanoonAttribution className="mt-2" />}
                     {!!m.citations?.length && <SourcePages citations={m.citations} />}
                     <div className={cn("text-[10px] mt-1.5", m.role === "user" ? "text-primary-foreground/60" : "text-muted-foreground")}>{fdatetime(m.createdAt)}</div>
                     {m.role !== "user" && m.available !== false && <ExportLinks caseId={caseId} messageId={m.id} />}

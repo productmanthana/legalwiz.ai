@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Loader2, MessageSquare, BookOpen, Quote, FileText, GitBranch, Search } from "lucide-react";
+import { ArrowLeft, ExternalLink, Loader2, MessageSquare, BookOpen, Quote, FileText, GitBranch, Search, Download } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tag } from "@/components/common";
 import { JudgmentChat } from "@/components/judgment-chat";
+import { KanoonAttribution } from "@/components/kanoon-attribution";
 import { errMsg } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -173,7 +174,9 @@ export function KanoonDocDialog({ doc, onClose, onOpen }: { doc: KanoonDocRef | 
               )}
             </div>
 
-            <div className="border-t p-3 flex flex-wrap gap-2 justify-end">
+            <div className="border-t p-3 flex flex-wrap gap-2 items-center justify-end">
+              <KanoonAttribution className="mr-auto" />
+              <Button variant="outline" size="sm" asChild><a href={`${import.meta.env.BASE_URL}api/legal-kanoon/doc/${encodeURIComponent(doc?.tid ?? "")}/pdf`} data-testid="button-doc-pdf"><Download />Download PDF (A4)</a></Button>
               {meta.url && <Button variant="outline" size="sm" asChild><a href={meta.url} target="_blank" rel="noreferrer"><ExternalLink />Open on Indian Kanoon</a></Button>}
               <Button size="sm" onClick={() => setChat(true)} disabled={!state.text} data-testid="button-doc-ask-ai"><MessageSquare />Ask AI about this judgment</Button>
             </div>

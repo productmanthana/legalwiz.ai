@@ -14,9 +14,15 @@ const strList = { type: "array", items: { type: "string" } };
  */
 type LedgerTxn = { id: number; txnDate: string; description: string; debit: number; credit: number; documentIds: number[] };
 
-export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = [], kanoon?: KanoonBudget): { tools: AiTool[]; tables: Map<string, StatementTables> } {
+export function assistantTools(
+  passages: PagePassage[],
+  ledger: LedgerTxn[] = [],
+  kanoon?: KanoonBudget,
+): { tools: AiTool[]; tables: Map<string, StatementTables>; judgments: Map<string, string> } {
   const rows = parseStoredRows(passages);
   const tables = new Map<string, StatementTables>();
+  // tid → case name, for every judgment this answer actually found, so its copy can download as a PDF.
+  const judgments = new Map<string, string>();
   const tools: AiTool[] = [
     {
       name: "search_transactions",
@@ -155,7 +161,9 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
                 userId: kanoon.userId,
                 filters: { doctypes: str("doctypes"), fromDate: date("fromDate"), toDate: date("toDate"), cite: cite || undefined, author: str("author"), bench: str("bench"), title: str("title"), ...(str("sortBy") === "relevance" ? {} : { sortBy: "mostrecent" as const }) },
               });
-              return { query, cached: r.cached, found: r.found, results: r.results.slice(0, 10).map((x) => ({ tid: x.tid, title: x.title, court: x.court, date: x.date, excerpt: x.summary, url: x.url })) };
+              const results = r.results.slice(0, 10);
+              for (const x of results) judgments.set(x.tid, x.title);
+              return { query, cached: r.cached, found: r.found, results: results.map((x) => ({ tid: x.tid, title: x.title, court: x.court, date: x.date, excerpt: x.summary, url: x.url })) };
             } catch (e) {
               return { error: e instanceof Error ? e.message : "Judgment search failed" };
             }
@@ -186,6 +194,7 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
                 return { tid, query: q, cached: f.cached, fragments: f.fragments.slice(0, 8), note: f.fragments.length ? undefined : "No paragraph matched; try other words or read the full text." };
               }
               const r = await getKanoonDocument(tid, kanoon.userId, { withCites: true });
+              judgments.set(r.doc.tid, r.doc.title);
               const brief = (x: { tid: string; title: string; court: string | null; url: string }) => ({ tid: x.tid, title: x.title, court: x.court, url: x.url });
               return {
                 tid,
@@ -214,5 +223,5 @@ export function assistantTools(passages: PagePassage[], ledger: LedgerTxn[] = []
       },
     },
   ];
-  return { tools, tables };
+  return { tools, tables, judgments };
 }

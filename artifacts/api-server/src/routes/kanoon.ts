@@ -15,6 +15,7 @@ import {
   searchKanoon,
 } from "../lib/indianKanoon";
 import { hearingPack, listAlerts, runWatch } from "../lib/legalWatch";
+import { renderJudgmentPdf } from "../lib/judgmentPdf";
 
 const router: IRouter = Router();
 
@@ -103,6 +104,22 @@ router.get("/legal-kanoon/doc/:tid/original.pdf", async (req, res): Promise<void
   } catch (e) {
     req.log?.error({ err: e }, "Indian Kanoon original copy failed");
     res.status(502).json({ error: "The court copy could not be opened right now. Try again shortly." });
+  }
+});
+
+// A print-ready A4 PDF of the judgment, downloaded directly from any answer or result.
+router.get("/legal-kanoon/doc/:tid/pdf", async (req, res): Promise<void> => {
+  if (notConfigured(res)) return;
+  try {
+    const r = await getKanoonDocument(String(req.params.tid), currentUser(req).id);
+    const buf = await renderJudgmentPdf(r.doc);
+    const name = (r.doc.title || `judgment-${r.doc.tid}`).replace(/[^A-Za-z0-9-_ ]+/g, "_").trim().slice(0, 80) || `judgment-${r.doc.tid}`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${name}.pdf"`);
+    res.send(buf);
+  } catch (e) {
+    req.log?.error({ err: e }, "Judgment PDF failed");
+    res.status(502).json({ error: "The judgment PDF could not be prepared right now. Try again shortly." });
   }
 });
 
