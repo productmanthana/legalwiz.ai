@@ -24,6 +24,7 @@ import { kanoonConfigured, newKanoonBudget } from "../lib/indianKanoon";
 import { documentPassages } from "../lib/assistantContext";
 import { answerReport } from "../lib/assistantExport";
 import { buildLegalDoc } from "../lib/legalDraft";
+import { draftPromptBlock } from "../lib/draftLibrary";
 import { renderLegalDocx, renderLegalPdf } from "../lib/legalRender";
 import { addJudgmentLinks } from "../lib/judgmentLinks";
 import { LANGUAGE_NAMES } from "../lib/languages";
@@ -200,6 +201,7 @@ router.post("/cases/:caseId/assistant/messages", async (req, res): Promise<void>
   // At most 5 paid Indian Kanoon searches per answer; repeats inside a day are cached and free.
   const kanoonBudget = kanoonConfigured() ? newKanoonBudget(ctx.user.id, 5) : undefined;
   const { tools, tables, judgments: onlineJudgments } = assistantTools(docText.allPages, txns, kanoonBudget);
+  const draftBlock = draftPromptBlock(parsed.data.message);
   const language = parsed.data.language ?? "en";
   const languageName = LANGUAGE_NAMES[language] ?? "English";
   const languageRule =
@@ -212,7 +214,7 @@ router.post("/cases/:caseId/assistant/messages", async (req, res): Promise<void>
     const out = await completeJsonWithTools<{ answer?: string; citations?: { kind?: string; id?: number; page?: number }[] }>(
       `${GUARDRAILS}
 You answer questions about one case using the JSON case data supplied. Format the answer as concise, report-ready Markdown. Do NOT prefix points with labels such as "Verified fact", "User-provided", "AI suggestion" or "Missing information", and do NOT add a "Missing information" section; this overrides the labelling rule above.
-ANSWER FIRST, IN PLAIN WORDS (today is ${new Date().toISOString().slice(0, 10)}): the people reading this — the person under enquiry, their family, a clerk or an officer — are not technical and will not read a long answer. Start every answer with "## In short" and 3 to 5 short sentences (or a few bullets) that answer the question directly: what the position is, the few figures that matter, and what the reader should do or check next. Use ordinary words, no legal jargon, no tables and no citation links in this opening. Then give the detailed working, tables and citations for anyone who wants to verify it.
+ANSWER FIRST, IN PLAIN WORDS (today is ${new Date().toISOString().slice(0, 10)}): the people reading this — the person under enquiry, their family, a clerk or an officer — are not technical and will not read a long answer. Start every answer with "## In short" and 3 to 5 short sentences (or a few bullets) that answer the question directly: what the position is, the few figures that matter, and what the reader should do or check next. Use ordinary words, no legal jargon, no tables and no citation links in this opening. Then give the detailed working, tables and citations for anyone who wants to verify it. Exception: when the user asks for a document to be drafted, prepared or filed, do not write an "In short" summary at all — write the document itself, beginning with the forum heading, and put any short note for the client after the document, not before it.
 STANDARD INDIAN LEGAL FORM — answers are exported to PDF/Word and filed, so when the user asks for a note, draft, letter, reply, objection, submission, opinion or representation, write it the way a Supreme Court or High Court chamber drafts:
 - First line: one heading naming the forum in capitals, taken from the case's authority and place, e.g. "## BEFORE THE HON'BLE KARNATAKA LOKAYUKTA, BENGALURU" or "## BEFORE THE ASSISTANT COMMISSIONER OF INCOME TAX, BENGALURU". Second line: "## Subject: <what the document is>, <the notice/section and its date>".
 - Then numbered paragraphs "1.", "2.", "3." — one point each, in date order, each naming the document and page it comes from. Never use bullet lists in a filed document; sub-points are (a), (b), (c).
@@ -220,6 +222,7 @@ STANDARD INDIAN LEGAL FORM — answers are exported to PDF/Word and filed, so wh
 - A pleading ends with "## Prayer" (the exact relief sought); an affidavit adds its verification; an internal note ends with the conclusion.
 - Do NOT write the cause title, "Yours faithfully", the signature block, "Place:", "Date:", a verification or page furniture yourself — the export inserts them from the case record.
 - A brief note or opinion: subject, facts in date order, analysis under headings, conclusion — no court heading.
+${draftBlock}
 JUDGMENT COPIES: when the user asks for a judgment copy, the case name, or "the above judgment", name the case (court and date) in one line and say the copy downloads as a PDF from the link below. The server automatically appends a direct "Judgment copy (PDF)" download link to every case bullet in the final precedents section, so never tell the reader to open another screen, use the browser's Print → Save as PDF, or copy the full judgment text into the answer. Only say a copy is unavailable when no judgment was found.
 LATEST LAW, UP TO TODAY: never rely only on old judgments. Whenever the answer uses case law, call search_judgments with sortBy "mostrecent" and fromDate set to one year before today (YYYY-MM-DD) so this year's and last year's decisions are included, then list the judgments newest first with their decision dates. If the newest judgment is older than that, say so in one line ("No decision after <year> was found on this point") instead of presenting only old cases.
 documentPassages hold text of the case's uploaded documents, one entry per page. When documentTextIsComplete is true they are the COMPLETE text of every page of every document: answer from all of them, and for totals or lists go through every page and every matching entry. When it is false they are only the best-matching excerpts: say so in one short sentence.

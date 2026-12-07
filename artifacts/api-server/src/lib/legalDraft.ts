@@ -61,7 +61,7 @@ const isoDate = (s: string) => {
 const FORUM = /^(before\b|in the (high court|supreme court|session|district|court|tribunal|national)|in re\b)/i;
 const MATTER = /^in the matter of\b/i;
 
-const PLEADING_WORDS = /\b(reply|rejoinder|submission|submissions|objection|objections|written statement|counter|affidavit|petition|application|response to (the )?(notice|show cause)|show cause)\b/i;
+const PLEADING_WORDS = /\b(reply|rejoinder|submission|submissions|objection|objections|written statement|counter[- ]?claim|affidavit|petition|application|plaint|suit|appeal|complaint|memorandum of appeal|response to (the )?(notice|show cause)|show cause)\b/i;
 const LETTER_WORDS = /\b(letter|notice|representation|memorandum|communication|correspondence)\b/i;
 
 /** Headings that read oddly inside a filed document. */

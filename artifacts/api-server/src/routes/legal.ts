@@ -12,8 +12,17 @@ import { currentUser, intParam, loadCase } from "../lib/access";
 import { audit, diff } from "../lib/audit";
 import { searchJudgmentsOnline, judgmentChat } from "../lib/onlineJudgments";
 import { cachedAnswer, kanoonConfigured, kanoonFiltersFrom, searchKanoon } from "../lib/indianKanoon";
+import { DRAFT_CATEGORIES, DRAFT_TYPES } from "../lib/draftLibrary";
 
 const router: IRouter = Router();
+
+// The papers the assistant can draft, with the mandatory parts of each.
+router.get("/draft-library", (_req, res): void => {
+  res.json({
+    categories: DRAFT_CATEGORIES,
+    types: DRAFT_TYPES.map(({ keywords: _keywords, ...t }) => t),
+  });
+});
 
 router.get("/legal-references", async (req, res): Promise<void> => {
   const q = ListLegalReferencesQueryParams.safeParse(req.query);

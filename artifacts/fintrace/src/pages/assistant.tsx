@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { JudgmentChat } from "@/components/judgment-chat";
 import { AssistantAnswer } from "@/components/assistant-answer";
 import { LegalAgentStatus } from "@/components/legal-agent-status";
+import { DraftPicker } from "@/components/draft-picker";
 
 const PROMPTS = ["Show every debit and credit with Jayappa across all years.", "Which credits above ₹2 lakh are still unclassified?", "Summarise cash deposits by financial year.", "What explains the largest asset acquired in the check period?", "Which family members have no documented income?"];
 
@@ -94,11 +95,14 @@ function Body({ c }: { c: Case }) {
           )}
           <div ref={end} />
         </div>
-        <form className="border-t p-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); send(msg); }}>
-          <Textarea rows={2} className="resize-none" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ask about transactions, assets, documents or legal references"
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(msg); } }} data-testid="input-assistant" />
-          <Button type="submit" disabled={!msg.trim() || ask.isPending} className="self-end" data-testid="button-send"><Send /></Button>
-        </form>
+        <div className="border-t p-3 space-y-2">
+          <DraftPicker onPick={setMsg} disabled={ask.isPending} />
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(msg); }}>
+            <Textarea rows={2} className="resize-none" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ask about transactions, assets, documents or legal references — or draft a paper"
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(msg); } }} data-testid="input-assistant" />
+            <Button type="submit" disabled={!msg.trim() || ask.isPending} className="self-end" data-testid="button-send"><Send /></Button>
+          </form>
+        </div>
       </div>
       <div className="space-y-3">
         <Notice tone="teal">The assistant only sees this case. It does not give legal advice and cannot decide whether income or assets are lawful.</Notice>
