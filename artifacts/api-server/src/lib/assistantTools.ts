@@ -5,6 +5,7 @@ import { amountOf, fuzzyNameMatch, queryRange, parseStoredRows, searchRows, sumR
 import { buildStatementTables, type StatementTables } from "./statementTables";
 import { searchDocuments, type DocSearchQuery } from "./documentSearch";
 import { getKanoonDocument, getKanoonFragments, searchKanoon, type KanoonBudget } from "./indianKanoon";
+import { logger } from "./logger";
 
 const strList = { type: "array", items: { type: "string" } };
 
@@ -157,15 +158,30 @@ export function assistantTools(
             const str = (k: string) => String(args[k] ?? "").trim() || undefined;
             const date = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(str(k) ?? "") ? str(k) : undefined);
             try {
-              const r = await searchKanoon(query || cite, {
-                userId: kanoon.userId,
-                filters: { doctypes: str("doctypes"), fromDate: date("fromDate"), toDate: date("toDate"), cite: cite || undefined, author: str("author"), bench: str("bench"), title: str("title"), ...(str("sortBy") === "relevance" ? {} : { sortBy: "mostrecent" as const }) },
-              });
+              const filters = {
+                doctypes: str("doctypes"),
+                fromDate: date("fromDate"),
+                toDate: date("toDate"),
+                cite: cite || undefined,
+                author: str("author"),
+                bench: str("bench"),
+                title: str("title"),
+                ...(str("sortBy") === "relevance" ? {} : { sortBy: "mostrecent" as const }),
+              };
+              let r = await searchKanoon(query || cite, { userId: kanoon.userId, filters });
+              if (r.results.length === 0 && (filters.fromDate || filters.toDate)) {
+                r = await searchKanoon(query || cite, {
+                  userId: kanoon.userId,
+                  filters: { ...filters, fromDate: undefined, toDate: undefined },
+                });
+              }
               const results = r.results.slice(0, 10);
               for (const x of results) judgments.set(x.tid, x.title);
               return { query, cached: r.cached, found: r.found, results: results.map((x) => ({ tid: x.tid, title: x.title, court: x.court, date: x.date, excerpt: x.summary, url: x.url })) };
             } catch (e) {
-              return { error: e instanceof Error ? e.message : "Judgment search failed" };
+              const message = e instanceof Error ? e.message : "Judgment search failed";
+              logger.warn({ query, err: message }, "assistant search_judgments failed");
+              return { error: message };
             }
           },
         },

@@ -35,7 +35,7 @@ export function KanoonUsage() {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mb-4" data-testid="kanoon-usage">
       <Receipt className="h-3.5 w-3.5" />
-      <span className="font-medium text-foreground">Indian Kanoon, last 24 hours</span>
+      <span className="font-medium text-foreground">Judgment search usage, last 24 hours</span>
       <span>{u.calls} calls</span>
       <span>{inr(u.costPaise)} spent</span>
       <span>{u.cachedCalls} served from cache ({inr(u.savedPaise)} saved)</span>

@@ -88,7 +88,7 @@ router.get("/legal-online-search", async (req, res): Promise<void> => {
 
 // Multi-turn judgment Q&A with live web search (optionally about one judgment).
 router.post("/legal-chat", async (req, res): Promise<void> => {
-  const { messages, judgment } = req.body ?? {};
+  const { messages, judgment, language } = req.body ?? {};
   const turns = Array.isArray(messages)
     ? messages.filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim()).map((m) => ({ role: m.role, content: String(m.content).slice(0, 20000) }))
     : [];
@@ -97,9 +97,10 @@ router.post("/legal-chat", async (req, res): Promise<void> => {
     return;
   }
   const j = judgment && typeof judgment.title === "string" ? judgment : undefined;
+  const lang = typeof language === "string" && language.trim() ? language.trim().slice(0, 40) : undefined;
   try {
     // An identical question within 24 hours is answered from the database at no cost.
-    res.json(await cachedAnswer(JSON.stringify({ j: j ?? null, turns }), "judgment_chat", () => judgmentChat(turns, j)));
+    res.json(await cachedAnswer(JSON.stringify({ j: j ?? null, lang: lang ?? "en", turns }), "judgment_chat", () => judgmentChat(turns, j, lang)));
   } catch (e) {
     req.log?.error({ err: e }, "Judgment chat failed");
     res.status(502).json({ error: "The AI could not answer right now. Try again shortly." });
