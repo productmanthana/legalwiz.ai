@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { LayoutDashboard, FolderOpen, Scale, History, Settings, LogOut, Menu, X, MessagesSquare, FileSearch, Bot, FileText, Receipt, Newspaper } from "lucide-react";
+import { LayoutDashboard, FolderOpen, Scale, History, Settings, LogOut, Menu, X, MessagesSquare, FileSearch, Bot, FileText, Receipt, Newspaper, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useGetMe, useSignOut } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { human, initials } from "@/lib/format";
@@ -26,6 +26,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const signOut = useSignOut({ mutation: { onSettled: () => { queryClient.clear(); setLocation("/"); } } });
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem("sidebar-collapsed") === "1");
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem("sidebar-collapsed", next ? "1" : "0");
+      return next;
+    });
+  };
   const inv = me?.workspace === "investigation";
 
   const nav = [
@@ -50,6 +58,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="px-5 pt-5 pb-4 flex items-center justify-between">
         <Link href="/dashboard" data-testid="link-home"><Logo light /></Link>
         <button className="md:hidden text-sidebar-foreground" onClick={() => setOpen(false)} data-testid="button-close-nav"><X className="h-5 w-5" /></button>
+        <button
+          type="button"
+          title="Hide sidebar"
+          aria-label="Hide sidebar"
+          onClick={toggleCollapsed}
+          className="hidden md:inline-flex p-1.5 rounded-md text-sidebar-foreground/70 hover:text-white hover:bg-sidebar-accent transition-colors"
+          data-testid="button-collapse-sidebar"
+        >
+          <PanelLeftClose className="h-4 w-4" />
+        </button>
       </div>
       <div className="mx-5 mb-4 rounded-md border border-sidebar-border px-3 py-2">
         <div className="text-[10px] uppercase tracking-[0.16em] text-sidebar-foreground/55">Workspace</div>
@@ -87,16 +105,29 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-[100dvh] bg-background grain">
-      <aside className="hidden md:block fixed inset-y-0 left-0 w-[232px] z-30">{side}</aside>
+      <aside className={cn("hidden md:block fixed inset-y-0 left-0 w-[232px] z-30 transition-transform duration-200", collapsed && "-translate-x-full")}>{side}</aside>
       {open && <div className="md:hidden fixed inset-0 z-40 bg-primary/40" onClick={() => setOpen(false)} />}
       <aside className={cn("md:hidden fixed inset-y-0 left-0 w-[260px] z-50 transition-transform", open ? "translate-x-0" : "-translate-x-full")}>{side}</aside>
-      <div className="md:pl-[232px]">
+      <div className={cn("transition-[padding] duration-200", collapsed ? "md:pl-0" : "md:pl-[232px]")}>
         <div className="md:hidden sticky top-0 z-20 flex items-center justify-between border-b bg-card/90 backdrop-blur px-4 h-12">
           <button onClick={() => setOpen(true)} data-testid="button-open-nav"><Menu className="h-5 w-5" /></button>
           <Logo />
           <span className="w-5" />
         </div>
-        <main className="px-4 md:px-8 py-6 md:py-8 max-w-[1440px] mx-auto">{children}</main>
+        {collapsed && (
+          <button
+            type="button"
+            title="Show sidebar"
+            aria-label="Show sidebar"
+            onClick={toggleCollapsed}
+            className="hidden md:inline-flex fixed top-3.5 left-3.5 z-30 items-center gap-1.5 rounded-md border bg-card/95 backdrop-blur px-2.5 py-1.5 text-xs font-medium text-foreground shadow-sm hover:bg-accent transition-colors"
+            data-testid="button-expand-sidebar"
+          >
+            <PanelLeftOpen className="h-4 w-4" />
+            <span>Menu</span>
+          </button>
+        )}
+        <main className={cn("px-4 md:px-6 py-4 md:py-5 max-w-[1440px] mx-auto", collapsed && "md:pl-24")}>{children}</main>
       </div>
     </div>
   );
