@@ -25,7 +25,7 @@ const TABS: { key: Tab; label: string; icon: typeof BookOpen }[] = [
  * Reads a judgment inside the app. The first open downloads and stores it,
  * with its citation map; every later open is served from the database free.
  */
-export function KanoonDocDialog({ doc, onClose, onOpen }: { doc: KanoonDocRef | null; onClose: () => void; onOpen?: (doc: KanoonDocRef) => void }) {
+export function KanoonDocDialog({ doc, onClose, onOpen, initialChat = false }: { doc: KanoonDocRef | null; onClose: () => void; onOpen?: (doc: KanoonDocRef) => void; initialChat?: boolean }) {
   const [state, setState] = useState<DocState>({ loading: false });
   const [citations, setCitations] = useState<{ citeList: CiteRef[]; citedbyList: CiteRef[] } | null>(null);
   const [tab, setTab] = useState<Tab>("text");
@@ -44,7 +44,7 @@ export function KanoonDocDialog({ doc, onClose, onOpen }: { doc: KanoonDocRef | 
     setState({ loading: true });
     setCitations(null);
     setTab("text");
-    setChat(false);
+    setChat(initialChat);
     setFrag({ loading: false });
     setFragQuery(doc.query ?? "");
     setOrig({ loading: false });
@@ -110,7 +110,14 @@ export function KanoonDocDialog({ doc, onClose, onOpen }: { doc: KanoonDocRef | 
           </DialogDescription>
         </DialogHeader>
 
-        {chat ? (
+        {chat && !state.title ? (
+          // The chat needs the judgment's real name before it can be asked about it.
+          <div className="h-[70vh] grid place-items-center px-6 text-center">
+            {state.error
+              ? <div className="space-y-2"><p className="text-sm text-destructive">{state.error}</p><Button size="sm" variant="ghost" onClick={() => setChat(false)}><ArrowLeft />Back to judgment</Button></div>
+              : <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Opening the judgment…</p>}
+          </div>
+        ) : chat ? (
           <div className="h-[70vh] flex flex-col">
             <div className="px-4 py-2 border-b"><Button size="sm" variant="ghost" onClick={() => setChat(false)}><ArrowLeft />Back to judgment</Button></div>
             <JudgmentChat judgment={meta} className="flex-1" prompts={["Summarise this judgment", "What was the holding and reasoning?", "Is it still good law? Which later judgments cite it?", "How is it relevant to a DA case?"]} />

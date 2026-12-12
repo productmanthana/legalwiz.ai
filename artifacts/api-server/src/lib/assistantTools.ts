@@ -312,8 +312,8 @@ export function kanoonTools(kanoon: KanoonBudget, judgments: Map<string, string>
                 court: r.doc.court,
                 date: r.doc.date,
                 url: r.doc.url,
-                text: r.doc.text.slice(0, 6000),
-                truncated: r.doc.text.length > 6000,
+                text: r.doc.text.slice(0, 14000),
+                truncated: r.doc.text.length > 14000,
                 cites: r.citations.citeList.slice(0, 5).map(brief),
                 citedby: r.citations.citedbyList.slice(0, 5).map(brief),
               };

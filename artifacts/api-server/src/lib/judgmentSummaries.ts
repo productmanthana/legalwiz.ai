@@ -5,7 +5,7 @@ import { logger } from "./logger";
 type LibraryJudgment = { title: string; sourceUrl: string | null; court?: string | null };
 
 /** At most this many judgments are summarised per answer (each needs the judgment's text). */
-const MAX_SUMMARIES = 6;
+const MAX_SUMMARIES = 8;
 /** The answer is not held back longer than this for summaries; slower ones are left out. */
 const SUMMARY_WAIT_MS = 45_000;
 

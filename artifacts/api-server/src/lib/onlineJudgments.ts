@@ -2,10 +2,11 @@ import { detectDraftIntent, draftPromptBlock } from "./draftLibrary";
 import { getClient } from "./vision";
 import { outputText, INDIAN_ENGLISH, type AiTool } from "./ai";
 import { kanoonTools } from "./assistantTools";
-import { kanoonConfigured, newKanoonBudget } from "./indianKanoon";
+import { getKanoonDocument, kanoonConfigured, newKanoonBudget } from "./indianKanoon";
 import { checkJudgmentsOnKanoon } from "./judgmentCheck";
-import { addJudgmentLinks } from "./judgmentLinks";
+import { addJudgmentLinks, sameCase } from "./judgmentLinks";
 import { addJudgmentSummaries } from "./judgmentSummaries";
+import { caseNumbersIn, findCaseInQuestion, partyGroupsIn, type FoundCase } from "./caseLookup";
 
 type AiResponse = import("openai/resources/responses/responses").Response;
 
@@ -58,6 +59,29 @@ const SIMPLE_STYLE =
   "Avoid legal jargon; when a legal term is needed, explain it in brackets, e.g. \"anticipatory bail (protection from arrest before it happens)\". " +
   "In the final judgments list, each bullet's one line must say in simple words what the court decided and why, e.g. \"Bail given because the person had been in jail over 6 years and the trial was not finishing.\" The app adds a short summary box under each judgment. ";
 
+/**
+ * Answer layout when the question is about one named case. The reader is a lawyer (or an advocate's
+ * clerk) who has to work with that judgment, so the whole judgment is digested point by point —
+ * never the few lines the general layout would give.
+ */
+const DIGEST_STYLE =
+  "THIS QUESTION IS ABOUT ONE JUDGMENT. Its complete text is given to you below: read all of it and digest the whole judgment. A lawyer will rely on this, so nothing may be left out. " +
+  "Give these as markdown headings (\"## 1. The case\") in this order, each in numbered points (1., 2., 3.), not prose paragraphs: " +
+  "**1. The case** — parties, court, bench, date of judgment, and every case number this judgment covers (batch or connected appeals are decided together: list them all). " +
+  "**2. The facts** — in date order, with the acquisition/notification/having numbers and amounts as written. " +
+  "**3. The issues** — the questions the court framed or answered. " +
+  "**4. The case of each side** — the arguments of the appellants/petitioners and of the respondents/State, naming the advocates exactly as the judgment records them. " +
+  "**5. The evidence and the findings** — what the court accepted or rejected, and why. " +
+  "**6. The provisions and precedents considered** — sections of the Act, rules and the judgments relied on. " +
+  "**7. What the court held on each issue** — the decision and the reasons for it. " +
+  "**8. The final order** — the exact relief, the amounts, the interest, the costs and every direction. " +
+  "**9. The principle** — the ratio to carry to another matter. " +
+  "**10. Related judgments** — the cases this one relies on, one line each on the point it decided. " +
+  "If the user asked for something particular in the judgment (a party's name, the advocates, the case numbers, an amount, a survey number), answer THAT first, completely and exactly as written in the text, and then give the digest. " +
+  "Length follows the judgment: a long judgment gets a full 1,500 to 2,500 word digest. Never compress the whole judgment into a few lines, and never say a detail is unavailable when it is in the text. " +
+  "Do not open with an \"In short\" summary unless the user asked for a short answer. " +
+  "CLOSE with the \"## Judgments referred to\" section. Its FIRST bullet is the case itself, written as \"- **<party A> vs <party B>** (<Court>, <date>) – what it decided\", and after it one bullet for every judgment the text relies on, each written with the PARTY NAMES exactly as the judgment prints them (\"- **<party A> vs <party B>** (<Court>, <year>) – the point it decided\"), never as a bare case number: the app looks each party name up on Indian Kanoon to attach its copy and summary. Only when the text gives no party names for a connected matter write its number instead, on a separate line below the bullets. ";
+
 const RECENT = /\b(latest|recent|recently|new|this (?:week|month|year)|today|yesterday|last (?:week|few days|month))\b/i;
 
 const KANOON_STATUS: Record<string, string> = {
@@ -69,8 +93,15 @@ export async function judgmentChat(messages: ChatTurn[], judgment?: JudgmentCont
   const openai = getClient();
   if (!openai) throw new Error("AI is not configured");
   const today = new Date().toISOString().slice(0, 10);
+  // The judgment's own text, when the link is an Indian Kanoon one: the whole of it, so a summary
+  // covers the entire judgment instead of what a web search happens to report about it.
+  const tid = judgment?.url?.match(/indiankanoon\.org\/doc\/(\d+)/)?.[1];
+  const fullText = tid ? await getKanoonDocument(tid, hooks?.userId, { withCites: false }).then((r) => r.doc.text).catch(() => null) : null;
   const focus = judgment
-    ? `\n\nThe user is asking about this judgment:\nTitle: ${judgment.title}\nCourt: ${judgment.court ?? "unknown"}\nDate: ${judgment.date ?? "unknown"}\nLink: ${judgment.url ?? "none"}\nSummary: ${judgment.summary ?? "none"}\nSearch the web (open the link when available) to read it before answering.`
+    ? `\n\nThe user is asking about this judgment:\nTitle: ${judgment.title}\nCourt: ${judgment.court ?? "unknown"}\nDate: ${judgment.date ?? "unknown"}\nLink: ${judgment.url ?? "none"}\nSummary: ${judgment.summary ?? "none"}\n` +
+      (fullText
+        ? `Its COMPLETE text from Indian Kanoon is below — answer from this text and quote it; use web search only to find later judgments that cite it or to check whether it is still good law. When asked to summarise it, give a complete point-wise digest of the whole judgment (the case and every case number it covers, the facts, the issues, the arguments of each side, the evidence and findings, the provisions and precedents, what was held on each issue, the final order with its amounts, and the principle), never a few lines.\n\nJUDGMENT TEXT (complete):\n${fullText.slice(0, 100000)}`
+        : "Search the web (open the link when available) to read it before answering.")
     : "";
   const langRule = language && language !== "en"
     ? ` Write your answer in ${language}, keeping case names, court names, citations and dates in English.`
@@ -83,7 +114,17 @@ export async function judgmentChat(messages: ChatTurn[], judgment?: JudgmentCont
     : "";
   // General questions (not about one given judgment): Indian Kanoon first, the web only for the latest orders.
   const kanoonFirst = !judgment && kanoonConfigured();
-  if (kanoonFirst) return kanoonFirstChat(messages, { langRule, draftRule, drafting, today, userId: hooks?.userId }, hooks);
+  if (kanoonFirst) {
+    // The case the question is about, found from its number or party name before the model starts.
+    // A follow-up ("summarise the whole judgment", "and the survey number?") inherits the case
+    // named in the question just before it.
+    const earlier = messages.filter((m) => m.role === "user").slice(-2, -1)[0]?.content ?? "";
+    const named = drafting ? null : await findCaseInQuestion(`${earlier}\n${lastUser}`, hooks?.userId).catch(() => null);
+    // The long point-wise digest is for a question that names or summarises the case; a short
+    // follow-up is answered briefly from the same judgment text.
+    const digest = caseNumbersIn(lastUser).length > 0 || partyGroupsIn(lastUser).length > 0 || /summar|digest|entire|whole|full|point.?wise|in detail/i.test(lastUser);
+    return kanoonFirstChat(messages, { langRule, draftRule, drafting, today, userId: hooks?.userId, named, digest }, hooks);
+  }
   const params = {
     model: SEARCH_MODEL,
     tools: [{ type: "web_search" as const }],
@@ -123,7 +164,7 @@ export async function judgmentChat(messages: ChatTurn[], judgment?: JudgmentCont
   return { answer: outputText(resp), sources: [...sources].map(([url, title]) => ({ url, title })) };
 }
 
-type ChatParts = { langRule: string; draftRule: string; drafting: boolean; today: string; userId?: number };
+type ChatParts = { langRule: string; draftRule: string; drafting: boolean; today: string; userId?: number; named?: FoundCase | null; digest?: boolean };
 
 /**
  * A general legal question answered from Indian Kanoon first (search and read judgments as tools),
@@ -137,14 +178,23 @@ async function kanoonFirstChat(messages: ChatTurn[], parts: ChatParts, hooks?: C
   const found = new Map<string, string>();
   const tools: AiTool[] = kanoonTools(newKanoonBudget(parts.userId, 5), found);
   const fnTools = tools.map((t) => ({ type: "function" as const, name: t.name, description: t.description, parameters: t.parameters, strict: false }));
+  // The case named in the question, already found and read: its text goes into the prompt whole,
+  // so the digest covers the entire judgment instead of the opening paragraphs.
+  const named = parts.named ?? null;
+  if (named) found.set(named.tid, named.title);
+  const namedBlock = named
+    ? `\n\nTHE QUESTION IS ABOUT THIS CASE. It is on Indian Kanoon and its complete text is given below. Answer from this text, quote it, and never say the case could not be found or that a detail is unavailable while it is written here.\nCase: ${named.title}\nCourt: ${named.court ?? "not stated"}\nDate: ${named.date ?? "not stated"}\nIndian Kanoon id: ${named.tid}\n\nJUDGMENT TEXT (complete):\n${named.text.slice(0, 100000)}`
+    : "";
   const instructions =
     `You are a legal research assistant for Indian law (Supreme Court, High Courts, tribunals, Prevention of Corruption Act, Karnataka Lokayukta, disproportionate assets, Income-tax, criminal and civil matters). Today is ${parts.today}. ` +
     (parts.drafting
       ? "Many readers are not lawyers: begin with a 2 to 3 sentence plain-language answer to the question before any detail, then give the facts, issues, holding, reasoning and relevance as applicable. "
-      : SIMPLE_STYLE) +
+      : named && parts.digest !== false
+        ? DIGEST_STYLE
+        : SIMPLE_STYLE) +
     "Name cases with court and date. Never invent cases, citations, paragraphs or links; say so when something could not be confirmed. " +
     "End the body with a one-line reminder to verify against the official judgment before relying on it." +
-    parts.langRule + KANOON_FIRST + parts.draftRule + INDIAN_ENGLISH +
+    parts.langRule + KANOON_FIRST + namedBlock + parts.draftRule + INDIAN_ENGLISH +
     (RECENT.test(messages[messages.length - 1]?.content ?? "")
       ? "\n\nTHIS QUESTION ASKS FOR RECENT ORDERS. After searching Indian Kanoon you MUST also run web search for orders of the period asked (Indian Kanoon adds new orders late), and report the relevant ones found there, marked as reported by the site."
       : "");
@@ -208,10 +258,18 @@ async function kanoonFirstChat(messages: ChatTurn[], parts: ChatParts, hooks?: C
     hooks?.onStatus?.("Verifying each judgment");
     const checked = await checkJudgmentsOnKanoon(answer, found, parts.userId);
     answer = checked.answer;
+    // The case found from the question is already read: its copy and summary must not be dropped
+    // because the name check on Indian Kanoon could not match it.
+    if (named) for (const n of [...checked.unverified]) if (sameCase(named.title, n)) checked.unverified.delete(n);
     const online = [...found].map(([tid, title]) => ({ tid, title }));
     answer = addJudgmentLinks(answer, [], "Judgment copy", online, checked.unverified);
     hooks?.onStatus?.("Summarising the judgments");
     answer = await addJudgmentSummaries(answer, [], online);
+    // The judgment the question is about always keeps a copy of its own, even when the model
+    // listed it in a way the name check could not place.
+    if (named && !answer.includes(`/doc/${named.tid}/pdf`)) {
+      answer += `\n\n## Judgment copy\n[${named.title} — judgment copy (PDF)](/api/legal-kanoon/doc/${encodeURIComponent(named.tid)}/pdf)`;
+    }
   }
   return { answer, sources: [...sources].map(([url, title]) => ({ url, title })) };
 }

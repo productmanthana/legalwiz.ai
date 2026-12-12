@@ -1,9 +1,36 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { BookOpen, MessageSquare } from "lucide-react";
+import { KanoonDocDialog, type KanoonDocRef } from "@/components/kanoon-doc-dialog";
+
+const chip = "inline-flex items-center gap-1 rounded border bg-card px-1.5 py-0.5 text-[11px] font-medium text-[hsl(var(--teal))] hover:border-primary align-middle";
+
+/**
+ * A judgment copy in an answer: the copy itself (full text, court copy and PDF, in a popup) and an
+ * Ask AI button that opens the same judgment straight into its chat.
+ */
+function JudgmentCopyLinks({ tid, label }: { tid: string; label: string }) {
+  const [open, setOpen] = useState<{ chat: boolean } | null>(null);
+  const doc: KanoonDocRef | null = open ? { tid, title: "Judgment", court: null, date: null, url: `https://indiankanoon.org/doc/${tid}/` } : null;
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle">
+      <button type="button" onClick={() => setOpen({ chat: false })} className={chip} data-testid="button-judgment-copy">
+        <BookOpen className="h-3 w-3" />{label.replace(/\s*\(PDF\)\s*$/i, "")}
+      </button>
+      <button type="button" onClick={() => setOpen({ chat: true })} className={chip} data-testid="button-judgment-ask-ai">
+        <MessageSquare className="h-3 w-3" />Ask AI
+      </button>
+      {doc && <KanoonDocDialog doc={doc} initialChat={open!.chat} onClose={() => setOpen(null)} />}
+    </span>
+  );
+}
 
 function inline(text: string): ReactNode[] {
   const parts = text.split(/(\[[^\]]+\]\((?:https?:\/\/|\/)[^)\s]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
   return parts.map((p, i) => {
     const link = p.match(/^\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]+)\)$/);
+    // A judgment's own copy opens in the app, with its PDF and an Ask AI button.
+    const judgment = link?.[2].match(/\/api\/legal-kanoon\/doc\/(\d+)\/pdf/);
+    if (judgment) return <JudgmentCopyLinks key={i} tid={judgment[1]!} label={link![1]!} />;
     // Root-relative links (e.g. a judgment PDF) download in place instead of opening another screen.
     if (link && link[2].startsWith("/")) return <a key={i} href={link[2]} download className="text-[hsl(var(--teal))] underline underline-offset-2 hover:opacity-80 whitespace-nowrap">{link[1]}</a>;
     if (link) return <a key={i} href={link[2]} target="_blank" rel="noopener noreferrer" className="text-[hsl(var(--teal))] underline underline-offset-2 hover:opacity-80 whitespace-nowrap">{link[1]}</a>;

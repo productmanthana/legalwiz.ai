@@ -110,7 +110,7 @@ router.post("/legal-chat", async (req, res): Promise<void> => {
   }
   try {
     // An identical question within 24 hours is answered from the database at no cost.
-    res.json(await cachedAnswer(JSON.stringify({ v: 13, j: j ?? null, lang: lang ?? "en", turns }), "judgment_chat", () => judgmentChat(turns, j, lang, { userId: currentUser(req).id })));
+    res.json(await cachedAnswer(JSON.stringify({ v: 14, j: j ?? null, lang: lang ?? "en", turns }), "judgment_chat", () => judgmentChat(turns, j, lang, { userId: currentUser(req).id })));
   } catch (e) {
     req.log?.error({ err: e }, "Judgment chat failed");
     res.status(502).json({ error: "The AI could not answer right now. Try again shortly." });
@@ -127,7 +127,7 @@ router.post("/legal-chat/stream", async (req, res): Promise<void> => {
   const send = openNdjson(res);
   send({ type: "status", text: j ? "Searching Janata Kanoon for this judgment" : "Searching Janata Kanoon for judgments" });
   try {
-    const out = await cachedAnswer(JSON.stringify({ v: 13, j: j ?? null, lang: lang ?? "en", turns }), "judgment_chat", () =>
+    const out = await cachedAnswer(JSON.stringify({ v: 14, j: j ?? null, lang: lang ?? "en", turns }), "judgment_chat", () =>
       judgmentChat(turns, j, lang, { onText: (text) => send({ type: "delta", text }), onStatus: (text) => send({ type: "status", text }), onReset: () => send({ type: "reset" }), userId: currentUser(req).id }),
     );
     send({ type: "done", ...out });
