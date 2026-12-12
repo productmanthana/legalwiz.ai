@@ -9,8 +9,9 @@ import { Skeleton } from "@workspace/vakilgenius-news/components/ui/skeleton";
 import { NewsLayout, useNewsTitle } from "@/components/news/news-layout";
 import { Empty, newsFetch, newsPhoto } from "@/components/news/news-cards";
 import { counselName } from "@/components/news/counsel";
+import { CompactStoryAudio } from "@/components/news/story-audio";
 
-type LawFirmCase = { slug: string; headline: string; court: string; courtKey: string; imageKey: string; judgmentDate: string | null; side: string; outcome: string | null };
+type LawFirmCase = { slug: string; headline: string; court: string; courtKey: string; imageKey: string; judgmentDate: string | null; side: string; outcome: string | null; hasAudio?: boolean };
 type LawFirmEntry = { key: string; name: string; kind: "firm" | "advocate"; senior: boolean; government: boolean; members: string[]; cases: LawFirmCase[] };
 
 const SIDE: Record<string, string> = { petitioner: "For the petitioner / appellant", respondent: "For the respondent", other: "Appeared" };
@@ -27,8 +28,8 @@ const fmtDate = (d: string | null) => d ? new Date(`${d}T00:00:00`).toLocaleDate
 function EntryCard({ e }: { e: LawFirmEntry }) {
   const Icon = e.kind === "firm" ? Building2 : UserRound;
   return (
-    <article className="flex min-w-0 flex-col border bg-card p-5 shadow-sm" data-testid={`law-firm-${e.key}`}>
-      <div className="flex items-start gap-3">
+    <article className="flex h-full min-w-0 flex-col border bg-card p-5 shadow-sm" data-testid={`law-firm-${e.key}`}>
+      <div className="flex min-h-[5.25rem] items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center bg-accent text-primary"><Icon className="size-5" aria-hidden="true" /></span>
         <div className="min-w-0">
           <h2 className="font-serif text-xl font-medium leading-snug">{counselName(e.name)}</h2>
@@ -52,10 +53,11 @@ function EntryCard({ e }: { e: LawFirmEntry }) {
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">{c.court} · {fmtDate(c.judgmentDate)}</p>
               <Link href={`/news/${c.slug}`} className="mt-1 block font-medium leading-snug hover:text-primary">{c.headline}</Link>
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <p className="mt-1 flex flex-col items-start gap-1 text-xs text-muted-foreground">
                 <span>{SIDE[c.side] ?? SIDE.other}</span>
                 {c.outcome && <span className="rounded bg-secondary px-1.5 py-0.5 font-medium text-secondary-foreground">{c.outcome}</span>}
               </p>
+              {c.hasAudio && <CompactStoryAudio slug={c.slug} className="mt-2 text-primary" />}
             </div>
           </li>
         ))}
@@ -106,7 +108,7 @@ export function NewsLawFirmsPage() {
         ) : (
           <>
             <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><Briefcase className="size-4" aria-hidden="true" /> {shown.length} {shown.length === 1 ? "entry" : "entries"} from {r.data?.stories ?? 0} reported judgments</p>
-            <div className="mt-6 grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-3">{shown.map((e) => <EntryCard key={e.key} e={e} />)}</div>
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">{shown.map((e) => <EntryCard key={e.key} e={e} />)}</div>
           </>
         )}
         <p className="mt-10 text-xs text-muted-foreground">Names are shown as printed in the judgments. Listing here is not an endorsement or advertisement of any advocate or firm.</p>
