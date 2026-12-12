@@ -158,7 +158,7 @@ export function NewsHomePage() {
             </aside>
           )}
           </div>
-          {!isAll && lead && <LeadStoryDetail slug={lead.slug} />}
+          {!isAll && hc.map((c, i) => <LeadStoryDetail key={c.id} slug={c.slug} index={i} total={hc.length} />)}
 
           {isAll && <section id="high-courts" className="mt-12 scroll-mt-6" aria-labelledby="selected-court-title">
             <SectionTitle id="selected-court-title" kicker={selected.key === "all" ? "Latest from every High Court" : "High Court"} title={selected.name}
@@ -270,6 +270,8 @@ export function NewsStoryPage() {
   return (
     <NewsLayout>
       <article className="mx-auto max-w-3xl py-8 md:py-12">
+        <Button variant="ghost" size="sm" className="-ml-3 mb-4" onClick={() => (history.length > 1 ? history.back() : location.assign(import.meta.env.BASE_URL))} data-testid="button-story-back"><ArrowLeft /> Back</Button>
+        <br />
         <Link href={`/news/court/${s.courtKey}`} className="text-xs font-semibold uppercase tracking-wider text-primary hover:underline">{s.court}</Link>
         <h1 className="mt-4 font-serif text-3xl font-medium leading-tight tracking-tight md:text-5xl" data-testid="text-story-headline">{s.headline}</h1>
         <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{s.standfirst}</p>
