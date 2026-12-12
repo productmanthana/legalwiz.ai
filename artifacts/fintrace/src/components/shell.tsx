@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { LayoutDashboard, FolderOpen, Scale, History, Settings, LogOut, Menu, X, MessagesSquare, FileSearch, Bot, FileText, Receipt, Newspaper, PanelLeftClose, PanelLeftOpen, Building2, Building, Mic, ShieldCheck, FileSignature, Wrench } from "lucide-react";
 import { useGetMe, useSignOut } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { human, initials } from "@/lib/format";
+import { recordVisit } from "@/lib/nav-trail";
 
 export function Logo({ light }: { light?: boolean }) {
   return (
@@ -35,6 +36,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   };
   const inv = me?.workspace === "investigation";
+  // Keeps the trail the in-app Back buttons walk back through.
+  useEffect(() => { recordVisit(location); }, [location]);
 
   const nav = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },

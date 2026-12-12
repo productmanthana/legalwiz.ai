@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Redirect, useLocation, useParams } from "wouter";
-import { Bot, Plus, History, ExternalLink, Scale, FolderOpen } from "lucide-react";
+import { ArrowLeft, Bot, Plus, History, ExternalLink, Scale, FolderOpen } from "lucide-react";
 import { useListAssistantMessages, useListCases, useGetCase, getGetCaseQueryKey, getListAssistantMessagesQueryKey, type Case } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { LoadingRows, ErrorState, useInvalidate, nativeSelect } from "@/components/common";
@@ -13,6 +13,7 @@ import { GeneralAnswer } from "@/components/general-answer";
 import { postStream, type StreamEvent } from "@/lib/stream";
 import { AssistantComposer } from "@/components/assistant-composer";
 import { Markdown } from "@/components/markdown";
+import { previousVisit } from "@/lib/nav-trail";
 
 const CASE_PROMPTS = [
   "Show every debit and credit with Jayappa across all years.",
@@ -102,8 +103,24 @@ function AssistantToolbar({
   onLangChange: (v: string) => void;
   onNew: () => void;
 }) {
+  const [, nav] = useLocation();
+  const goBack = () => {
+    const prev = previousVisit(window.location.pathname + window.location.search);
+    if (prev) { nav(prev); return; }
+    if (window.history.length > 1) { window.history.back(); return; }
+    nav("/dashboard");
+  };
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b bg-card/60">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-ml-2 h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+        onClick={goBack}
+        data-testid="button-assistant-back"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" /> Back
+      </Button>
       <div className="flex items-center gap-2 mr-1">
         <Bot className="h-4 w-4 text-[hsl(var(--teal))] shrink-0" />
         <h1 className="font-display text-base font-semibold tracking-tight whitespace-nowrap">AI Assistant</h1>
