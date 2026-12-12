@@ -7,7 +7,8 @@ import { Button } from "@workspace/vakilgenius-news/components/ui/button";
 import { Separator } from "@workspace/vakilgenius-news/components/ui/separator";
 import { Skeleton } from "@workspace/vakilgenius-news/components/ui/skeleton";
 import { NewsLayout, useNewsMe, useNewsTitle } from "@/components/news/news-layout";
-import { KeyTakeaways, StoryViews, type NewsBrief } from "@/components/news/story-views";
+import { StoryContent, type NewsBrief } from "@/components/news/story-views";
+import { LeadStoryDetail } from "@/components/news/lead-story-detail";
 import { courtPhoto } from "@/components/news/court-photos";
 import { Empty, newsDate, newsFetch, newsPhoto, photoAlt, SectionTitle, StoryCard, TextStory, ThumbStory, type NewsCard, type NewsStory } from "@/components/news/news-cards";
 
@@ -157,6 +158,7 @@ export function NewsHomePage() {
             </aside>
           )}
           </div>
+          {!isAll && lead && <LeadStoryDetail slug={lead.slug} />}
 
           {isAll && <section id="high-courts" className="mt-12 scroll-mt-6" aria-labelledby="selected-court-title">
             <SectionTitle id="selected-court-title" kicker={selected.key === "all" ? "Latest from every High Court" : "High Court"} title={selected.name}
@@ -285,20 +287,7 @@ export function NewsStoryPage() {
             {s.hidden && <span className="flex items-center gap-1 text-muted-foreground"><Eye className="size-4" /> Hidden</span>}
           </div>
         )}
-        {s.brief && s.brief.keyPoints.length > 0 ? (
-          <>
-            <KeyTakeaways brief={s.brief} />
-            <StoryViews s={s} brief={s.brief} />
-          </>
-        ) : (
-          <>
-            <img src={newsPhoto(s.imageKey)} alt={photoAlt(s.imageKey)} className="mt-8 aspect-video w-full object-cover" />
-            <p className="mt-2 text-xs text-muted-foreground">Representative photograph.</p>
-            <div className="mt-8 space-y-5">
-              {s.body.split(/\n\s*\n/).map((p, i) => <p key={i} className={i === 0 ? "font-serif text-xl leading-relaxed" : "leading-relaxed"}>{p}</p>)}
-            </div>
-          </>
-        )}
+        <StoryContent s={s} />
 
         <div className="mt-10 border bg-accent p-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">The judgment</p>
