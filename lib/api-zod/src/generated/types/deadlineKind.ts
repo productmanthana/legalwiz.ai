@@ -12,4 +12,6 @@ export type DeadlineKind = typeof DeadlineKind[keyof typeof DeadlineKind];
 export const DeadlineKind = {
   query_response: 'query_response',
   case_submission: 'case_submission',
+  hearing: 'hearing',
+  limitation: 'limitation',
 } as const;

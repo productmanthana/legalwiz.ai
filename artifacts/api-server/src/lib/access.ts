@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { getAuth, clerkClient } from "@clerk/express";
-import { and, eq } from "drizzle-orm";
-import { db, usersTable, casesTable, caseSharesTable, type User, type CaseRow } from "@workspace/db";
+import { and, eq, inArray, ne } from "drizzle-orm";
+import { db, casesTable, caseSharesTable, usersTable, type User, type CaseRow } from "@workspace/db";
+import { sessionUser } from "./auth";
 
 export type AccessRole = "owner" | "editor" | "reviewer" | "investigator";
 
@@ -14,32 +14,29 @@ declare global {
   }
 }
 
+/**
+ * Platform super admins (users.is_super_admin). They manage firms and users, and are the only
+ * accounts that see legal-search spend, billing and the full, all-user audit history.
+ */
+export function isSuperAdmin(user: { isSuperAdmin?: boolean }): boolean {
+  return !!user.isSuperAdmin;
+}
+
+export function isAuditAdmin(user: { isSuperAdmin?: boolean }): boolean {
+  return isSuperAdmin(user);
+}
+
 export function currentUser(req: Request): User {
   if (!req.appUser) throw new Error("requireUser middleware not mounted");
   return req.appUser;
 }
 
-/** Resolves the Clerk session to an app user, creating the profile on first sight. */
+/** Resolves the session cookie to an app user; 401 when signed out. */
 export async function requireUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const auth = getAuth(req);
-  const clerkUserId = (auth?.sessionClaims?.userId as string | undefined) || auth?.userId;
-  if (!clerkUserId) {
+  const user = await sessionUser(req);
+  if (!user) {
     res.status(401).json({ error: "Unauthorized" });
     return;
-  }
-  let [user] = await db.select().from(usersTable).where(eq(usersTable.clerkUserId, clerkUserId));
-  if (!user) {
-    const cu = await clerkClient.users.getUser(clerkUserId);
-    const email = (cu.primaryEmailAddress?.emailAddress ?? cu.emailAddresses[0]?.emailAddress ?? "").toLowerCase();
-    const displayName = [cu.firstName, cu.lastName].filter(Boolean).join(" ") || cu.username || email.split("@")[0] || "User";
-    [user] = await db
-      .insert(usersTable)
-      .values({ clerkUserId, email, displayName })
-      .onConflictDoNothing()
-      .returning();
-    if (!user) {
-      [user] = await db.select().from(usersTable).where(eq(usersTable.clerkUserId, clerkUserId));
-    }
   }
   req.appUser = user;
   next();
@@ -47,12 +44,20 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
 
 export async function resolveCaseRole(user: User, c: CaseRow): Promise<AccessRole | null> {
   if (c.ownerId === user.id) return "owner";
-  if (!user.email) return null;
-  const [share] = await db
-    .select()
-    .from(caseSharesTable)
-    .where(and(eq(caseSharesTable.caseId, c.id), eq(caseSharesTable.email, user.email.toLowerCase())));
-  return (share?.accessRole as AccessRole | undefined) ?? null;
+  let role: AccessRole | null = null;
+  if (user.email) {
+    const [share] = await db
+      .select()
+      .from(caseSharesTable)
+      .where(and(eq(caseSharesTable.caseId, c.id), eq(caseSharesTable.email, user.email.toLowerCase())));
+    role = (share?.accessRole as AccessRole | undefined) ?? null;
+  }
+  // A firm admin can open and work on every case owned by someone in their firm.
+  if (user.isFirmAdmin && user.firmId && role !== "editor") {
+    const [owner] = await db.select({ firmId: usersTable.firmId }).from(usersTable).where(eq(usersTable.id, c.ownerId));
+    if (owner?.firmId === user.firmId) role = "editor";
+  }
+  return role;
 }
 
 export type Need = "read" | "edit" | "investigate" | "owner";
@@ -114,6 +119,17 @@ export async function accessibleCases(user: User): Promise<{ c: CaseRow; role: A
       .where(eq(caseSharesTable.email, user.email.toLowerCase()));
     for (const s of shared) {
       if (!result.some((r) => r.c.id === s.c.id)) result.push({ c: s.c, role: s.role as AccessRole });
+    }
+  }
+  if (user.isFirmAdmin && user.firmId) {
+    const members = await db.select({ id: usersTable.id }).from(usersTable).where(and(eq(usersTable.firmId, user.firmId), ne(usersTable.id, user.id)));
+    if (members.length) {
+      const firmCases = await db.select().from(casesTable).where(inArray(casesTable.ownerId, members.map((m) => m.id)));
+      for (const c of firmCases) {
+        const i = result.findIndex((r) => r.c.id === c.id);
+        if (i < 0) result.push({ c, role: "editor" });
+        else if (result[i]!.role !== "owner") result[i] = { c, role: "editor" };
+      }
     }
   }
   return result;

@@ -1,0 +1,165 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { db, newsStoriesTable, type NewsStoryRow } from "@workspace/db";
+import { currentUser, intParam, isSuperAdmin } from "../lib/access";
+import { audit } from "../lib/audit";
+import { courtByKey, NEWS_HIGH_COURTS, NEWS_TOPICS, runNewsDesk, SUPREME_COURT } from "../lib/newsDesk";
+
+/** Public: vakilgenius News, readable without signing in. */
+export const newsPublicRouter: IRouter = Router();
+/** Super admin only: hide / pin stories and run the news desk. */
+export const newsAdminRouter: IRouter = Router();
+
+type Card = Omit<NewsStoryRow, "body" | "tid" | "createdAt" | "brief"> & { readMinutes: number };
+type Full = NewsStoryRow & { readMinutes: number };
+
+const minutes = (body: string) => Math.max(2, Math.round(body.split(/\s+/).length / 200));
+const card = (s: NewsStoryRow): Card => {
+  const { body, tid: _tid, createdAt: _c, brief: _b, ...rest } = s;
+  return { ...rest, readMinutes: minutes(body) };
+};
+const order = [desc(newsStoriesTable.pinned), desc(newsStoriesTable.judgmentDate), desc(newsStoriesTable.publishedAt)];
+const visible = eq(newsStoriesTable.hidden, false);
+
+/** Everything the news home page needs in one call. */
+newsPublicRouter.get("/news/home", async (_req, res): Promise<void> => {
+  const rows = await db.select().from(newsStoriesTable).where(visible).orderBy(...order).limit(400);
+  const sc = rows.filter((r) => r.courtType === "sc");
+  const lead = sc.find((r) => r.pinned) ?? rows.find((r) => r.pinned) ?? sc[0] ?? rows[0] ?? null;
+  const byCourt: Record<string, Card[]> = {};
+  for (const c of NEWS_HIGH_COURTS) byCourt[c.key] = rows.filter((r) => r.courtKey === c.key).slice(0, 6).map(card);
+  const byTopic: Record<string, Card[]> = {};
+  for (const t of NEWS_TOPICS) byTopic[t] = rows.filter((r) => r.topic === t).slice(0, 4).map(card);
+  res.json({
+    lead: lead ? card(lead) : null,
+    latest: rows.filter((r) => r.id !== lead?.id).slice(0, 60).map(card),
+    supremeCourt: sc.filter((r) => r.id !== lead?.id).slice(0, 4).map(card),
+    highCourts: NEWS_HIGH_COURTS.map((c) => ({ key: c.key, name: c.name, short: c.short, count: rows.filter((r) => r.courtKey === c.key).length })),
+    byCourt,
+    byTopic,
+    total: rows.length,
+  });
+});
+
+/** A list of stories: by court, topic or a search. */
+newsPublicRouter.get("/news/list", async (req, res): Promise<void> => {
+  const court = typeof req.query["court"] === "string" ? req.query["court"] : "";
+  const topic = typeof req.query["topic"] === "string" ? req.query["topic"] : "";
+  const q = typeof req.query["q"] === "string" ? req.query["q"].trim().slice(0, 100) : "";
+  const page = Math.max(0, Number(req.query["page"]) || 0);
+  const conds: SQL[] = [visible];
+  if (court === "high-courts") conds.push(eq(newsStoriesTable.courtType, "hc"));
+  else if (court) conds.push(eq(newsStoriesTable.courtKey, court));
+  if (topic) conds.push(eq(newsStoriesTable.topic, topic));
+  if (q) {
+    const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+    conds.push(or(ilike(newsStoriesTable.headline, like), ilike(newsStoriesTable.standfirst, like), ilike(newsStoriesTable.court, like),
+      ilike(newsStoriesTable.law, like), ilike(newsStoriesTable.topic, like), ilike(newsStoriesTable.body, like))!);
+  }
+  const where = and(...conds);
+  const [rows, [n]] = await Promise.all([
+    db.select().from(newsStoriesTable).where(where).orderBy(...order).limit(24).offset(page * 24),
+    db.select({ n: count() }).from(newsStoriesTable).where(where),
+  ]);
+  const c = court && court !== "high-courts" ? courtByKey(court) : null;
+  res.json({ stories: rows.map(card), total: Number(n?.n ?? 0), page, pageSize: 24, courtName: c?.name ?? (court === "high-courts" ? "High Courts" : null) });
+});
+
+newsPublicRouter.get("/news/stories/:slug", async (req, res): Promise<void> => {
+  const [s] = await db.select().from(newsStoriesTable).where(and(eq(newsStoriesTable.slug, String(req.params.slug)), visible));
+  if (!s) {
+    res.status(404).json({ error: "This story is not available." });
+    return;
+  }
+  const related = await db.select().from(newsStoriesTable)
+    .where(and(visible, or(eq(newsStoriesTable.courtKey, s.courtKey), eq(newsStoriesTable.topic, s.topic))))
+    .orderBy(...order).limit(5);
+  const full: Full = { ...s, readMinutes: minutes(s.body) };
+  res.json({ story: full, related: related.filter((r) => r.id !== s.id).slice(0, 4).map(card) });
+});
+
+/* ------------------------------------------------------------------ sharing */
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const origin = (req: Request) => `${String(req.headers["x-forwarded-proto"] ?? req.protocol).split(",")[0]}://${req.get("host")}`;
+
+/** WhatsApp, LinkedIn and X do not run JavaScript: shared story links land here first for the title and photo. */
+newsPublicRouter.get("/share/news/:slug", async (req, res): Promise<void> => {
+  const [s] = await db.select().from(newsStoriesTable).where(and(eq(newsStoriesTable.slug, String(req.params.slug)), visible));
+  const base = origin(req);
+  if (!s) {
+    res.redirect(302, `${base}/`);
+    return;
+  }
+  const url = `${base}/news/${s.slug}`;
+  const image = `${base}/images/news/${s.imageKey}.jpg`;
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; img-src * data:; script-src 'unsafe-inline'");
+  res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>${esc(s.headline)} · vakilgenius News</title>
+<meta name="description" content="${esc(s.standfirst)}">
+<link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="vakilgenius News">
+<meta property="og:title" content="${esc(s.headline)}"><meta property="og:description" content="${esc(s.standfirst)}">
+<meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(url)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(s.headline)}">
+<meta name="twitter:description" content="${esc(s.standfirst)}"><meta name="twitter:image" content="${esc(image)}">
+<meta http-equiv="refresh" content="0;url=${esc(url)}">
+</head><body><p><a href="${esc(url)}">${esc(s.headline)}</a></p><script>location.replace(${JSON.stringify(url)})</script></body></html>`);
+});
+
+/** For the sitemap. */
+export async function newsSitemapEntries(base: string): Promise<{ loc: string; lastmod: string | null }[]> {
+  const rows = await db.select({ slug: newsStoriesTable.slug, publishedAt: newsStoriesTable.publishedAt }).from(newsStoriesTable)
+    .where(visible).orderBy(desc(newsStoriesTable.publishedAt)).limit(5000);
+  return [
+    { loc: `${base}/about`, lastmod: null },
+    { loc: `${base}/news/court/${SUPREME_COURT.key}`, lastmod: null },
+    ...NEWS_HIGH_COURTS.map((c) => ({ loc: `${base}/news/court/${c.key}`, lastmod: null })),
+    ...rows.map((r) => ({ loc: `${base}/news/${r.slug}`, lastmod: r.publishedAt.toISOString() })),
+  ];
+}
+
+/* ------------------------------------------------------------------ super admin */
+
+function requireSuperAdmin(req: Request, res: Response): boolean {
+  if (!isSuperAdmin(currentUser(req))) {
+    res.status(403).json({ error: "Only a super admin can manage vakilgenius News" });
+    return false;
+  }
+  return true;
+}
+
+newsAdminRouter.get("/admin/news", async (req, res): Promise<void> => {
+  if (!requireSuperAdmin(req, res)) return;
+  const rows = await db.select().from(newsStoriesTable).orderBy(desc(newsStoriesTable.publishedAt)).limit(300);
+  res.json({ stories: rows.map(card) });
+});
+
+newsAdminRouter.patch("/admin/news/:id", async (req, res): Promise<void> => {
+  if (!requireSuperAdmin(req, res)) return;
+  const body = (req.body ?? {}) as { hidden?: unknown; pinned?: unknown };
+  const set: Partial<{ hidden: boolean; pinned: boolean }> = {};
+  if (typeof body.hidden === "boolean") set.hidden = body.hidden;
+  if (typeof body.pinned === "boolean") set.pinned = body.pinned;
+  if (!Object.keys(set).length) {
+    res.status(400).json({ error: "Nothing to change" });
+    return;
+  }
+  const [s] = await db.update(newsStoriesTable).set(set).where(eq(newsStoriesTable.id, intParam(req, "id"))).returning();
+  if (!s) {
+    res.status(404).json({ error: "Story not found" });
+    return;
+  }
+  await audit(req, { action: "news.story_updated", entityType: "news_story", entityId: s.id, summary: `${set.hidden !== undefined ? (set.hidden ? "Hid" : "Showed") : set.pinned ? "Pinned" : "Unpinned"} news story: ${s.headline}` });
+  res.json(card(s));
+});
+
+newsAdminRouter.post("/admin/news/run", async (req, res): Promise<void> => {
+  if (!requireSuperAdmin(req, res)) return;
+  // The run can take several minutes; answer at once and let it finish in the background.
+  runNewsDesk().catch((e) => req.log.error({ err: e }, "News desk run failed"));
+  await audit(req, { action: "news.desk_run", entityType: "news_story", entityId: 0, summary: "Asked the news desk to write new stories" });
+  res.status(202).json({ message: "The news desk is writing new stories. They will appear here over the next few minutes." });
+});

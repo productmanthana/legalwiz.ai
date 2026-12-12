@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import authRouter from "./auth";
 import meRouter from "./me";
 import dashboardRouter from "./dashboard";
 import casesRouter from "./cases";
@@ -10,18 +11,35 @@ import schedulesRouter from "./schedules";
 import propertyRouter from "./property";
 import queriesRouter from "./queries";
 import documentsRouter from "./documents";
+import statementsRouter from "./statements";
 import legalRouter from "./legal";
+import kanoonRouter from "./kanoon";
 import assistantRouter from "./assistant";
 import reportsRouter from "./reports";
 import storageRouter from "./storage";
+import incomeTaxRouter from "./incomeTax";
+import billingRouter from "./billing";
+import firmsRouter from "./firms";
+import securityRouter from "./security";
+import declarationsRouter from "./declarations";
+import practiceRouter from "./practice";
+import { podcastsAdminRouter, podcastsPublicRouter } from "./podcasts";
+import { briefsAdminRouter, briefsPublicRouter } from "./briefs";
+import { newsAdminRouter, newsPublicRouter } from "./news";
 import { requireUser } from "../lib/access";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
+// The home page is public: the latest-judgment feed is read before sign-in.
+router.use(briefsPublicRouter);
+router.use(podcastsPublicRouter);
+router.use(newsPublicRouter);
 // Everything below requires a signed-in user.
 router.use(requireUser);
 router.use(meRouter);
+router.use(declarationsRouter);
 router.use(dashboardRouter);
 router.use(casesRouter);
 router.use(accountsRouter);
@@ -31,9 +49,19 @@ router.use(schedulesRouter);
 router.use(propertyRouter);
 router.use(queriesRouter);
 router.use(documentsRouter);
+router.use(statementsRouter);
 router.use(legalRouter);
+router.use(kanoonRouter);
 router.use(assistantRouter);
 router.use(reportsRouter);
+router.use(incomeTaxRouter);
+router.use(billingRouter);
+router.use(firmsRouter);
+router.use(securityRouter);
+router.use(practiceRouter);
+router.use(podcastsAdminRouter);
+router.use(briefsAdminRouter);
+router.use(newsAdminRouter);
 router.use(storageRouter);
 
 export default router;

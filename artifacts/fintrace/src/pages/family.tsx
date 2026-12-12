@@ -40,11 +40,11 @@ function Body({ c }: { c: Case }) {
       {q.isLoading ? <LoadingRows /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !q.data?.length ? (
         <Panel><EmptyState icon={<Users className="h-6 w-6" />} title="No family members recorded" body="Add spouse, children and parents whose accounts or assets may be examined." /></Panel>
       ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 stagger">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 stagger">
           {q.data.map((m) => (
             <div key={m.id} className="rounded-lg border bg-card shadow-xs p-4" data-testid={`card-member-${m.id}`}>
               <div className="flex items-start gap-3">
-                <div className="h-10 w-10 rounded-full bg-accent text-accent-foreground grid place-items-center font-semibold text-sm">{initials(m.name)}</div>
+                <div className="h-10 w-10 rounded-full bg-accent text-accent-foreground grid grid-cols-1 place-items-center font-semibold text-sm">{initials(m.name)}</div>
                 <div className="flex-1 min-w-0">
                   <div className="font-display text-lg leading-tight">{m.name}</div>
                   <div className="text-xs text-muted-foreground">{human(m.relationship)}{m.occupation ? ` · ${m.occupation}` : ""}{m.employer ? `, ${m.employer}` : ""}</div>

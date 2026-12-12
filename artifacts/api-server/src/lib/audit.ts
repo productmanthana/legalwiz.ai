@@ -7,21 +7,26 @@ function stringify(v: unknown): string | null {
   return JSON.stringify(v);
 }
 
+export type AuditEntry = {
+  caseId?: number | null;
+  caseTitle?: string | null;
+  action: string;
+  entityType: string;
+  entityId?: number | null;
+  summary?: string;
+  previous?: unknown;
+  next?: unknown;
+};
+/** Who an audit entry is recorded against; null for work with no signed-in person behind it. */
+export type Actor = { id: number; displayName: string } | null;
+
 /** Append-only audit trail. Every write path in the API calls this. */
-export async function audit(
-  req: Request,
-  entry: {
-    caseId?: number | null;
-    caseTitle?: string | null;
-    action: string;
-    entityType: string;
-    entityId?: number | null;
-    summary?: string;
-    previous?: unknown;
-    next?: unknown;
-  },
-): Promise<void> {
-  const user = req.appUser;
+export async function audit(req: Request, entry: AuditEntry): Promise<void> {
+  await auditAs(req.appUser ?? null, entry);
+}
+
+/** Audit entry for work done outside a request (background reading started by a person's upload). */
+export async function auditAs(user: Actor, entry: AuditEntry): Promise<void> {
   await db.insert(auditLogsTable).values({
     caseId: entry.caseId ?? null,
     caseTitle: entry.caseTitle ?? null,

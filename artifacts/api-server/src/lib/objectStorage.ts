@@ -9,6 +9,11 @@ import {
   ObjectPermission,
   setObjectAclPolicy,
 } from './objectAcl';
+import { readFile } from 'fs/promises';
+import { LOCAL_UPLOAD_ROUTE, LocalFile, localObjectDir, saveLocalObject } from './localObjectStorage';
+
+/** A stored object: a GCS file, or a disk file when LOCAL_OBJECT_DIR is set. */
+export type StoredFile = File | LocalFile;
 
 const REPLIT_SIDECAR_ENDPOINT = 'http://127.0.0.1:1106';
 
@@ -27,7 +32,9 @@ export const objectStorageClient = new Storage({
     },
     universe_domain: 'googleapis.com',
   },
-  projectId: '',
+  // Object reads and writes do not use the project id, but this version of the storage
+  // library refuses to run with an empty one ("Unable to detect a Project Id").
+  projectId: 'replit',
 });
 
 export class ObjectNotFoundError extends Error {
@@ -89,11 +96,11 @@ export class ObjectStorageService {
   }
 
   async downloadObject(
-    file: File,
+    file: StoredFile,
     cacheTtlSec: number = 3600,
   ): Promise<Response> {
     const [metadata] = await file.getMetadata();
-    const aclPolicy = await getObjectAclPolicy(file);
+    const aclPolicy = file instanceof LocalFile ? null : await getObjectAclPolicy(file);
     const isPublic = aclPolicy?.visibility === 'public';
 
     const nodeStream = file.createReadStream();
@@ -112,6 +119,10 @@ export class ObjectStorageService {
   }
 
   async getObjectEntityUploadURL(): Promise<string> {
+    if (localObjectDir()) {
+      // Same-origin PUT handled by the storage router (see routes/storage.ts).
+      return `${LOCAL_UPLOAD_ROUTE}${randomUUID()}`;
+    }
     const privateObjectDir = this.getPrivateObjectDir();
     if (!privateObjectDir) {
       throw new Error(
@@ -133,9 +144,27 @@ export class ObjectStorageService {
     });
   }
 
-  async getObjectEntityFile(objectPath: string): Promise<File> {
+  /** Stores a file made on the server (e.g. a merged podcast video) and returns its /objects/... path. */
+  async saveObjectEntityFromFile(localPath: string, contentType: string): Promise<string> {
+    const id = randomUUID();
+    if (localObjectDir()) {
+      await saveLocalObject(id, await readFile(localPath), contentType);
+      return `/objects/uploads/${id}`;
+    }
+    const { bucketName, objectName } = parseObjectPath(`${this.getPrivateObjectDir()}/uploads/${id}`);
+    await objectStorageClient.bucket(bucketName).upload(localPath, { destination: objectName, contentType, resumable: true });
+    return `/objects/uploads/${id}`;
+  }
+
+  async getObjectEntityFile(objectPath: string): Promise<StoredFile> {
     if (!objectPath.startsWith('/objects/')) {
       throw new ObjectNotFoundError();
+    }
+    if (localObjectDir()) {
+      const m = /^\/objects\/uploads\/([0-9a-f-]{36})$/.exec(objectPath);
+      const local = m ? new LocalFile(m[1]!) : null;
+      if (!local || !(await local.exists())) throw new ObjectNotFoundError();
+      return local;
     }
 
     const parts = objectPath.slice(1).split('/');
@@ -159,7 +188,19 @@ export class ObjectStorageService {
     return objectFile;
   }
 
+  /** Removes a stored file for good. A file that is already gone counts as removed. */
+  async deleteObjectEntity(objectPath: string): Promise<void> {
+    try {
+      await (await this.getObjectEntityFile(objectPath)).delete();
+    } catch (e) {
+      if (!(e instanceof ObjectNotFoundError)) throw e;
+    }
+  }
+
   normalizeObjectEntityPath(rawPath: string): string {
+    if (rawPath.startsWith(LOCAL_UPLOAD_ROUTE)) {
+      return `/objects/uploads/${rawPath.slice(LOCAL_UPLOAD_ROUTE.length)}`;
+    }
     if (!rawPath.startsWith('https://storage.googleapis.com/')) {
       return rawPath;
     }
@@ -190,6 +231,7 @@ export class ObjectStorageService {
     }
 
     const objectFile = await this.getObjectEntityFile(normalizedPath);
+    if (objectFile instanceof LocalFile) return normalizedPath;
     await setObjectAclPolicy(objectFile, aclPolicy);
     return normalizedPath;
   }

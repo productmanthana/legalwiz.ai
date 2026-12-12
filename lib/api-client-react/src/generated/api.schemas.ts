@@ -5,6 +5,173 @@
  * FINTRACE API
  * OpenAPI spec version: 0.1.0
  */
+export interface PodcastEpisode {
+  id: number;
+  slug: string;
+  title: string;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  question: string | null;
+  /** @nullable */
+  youtubeId: string | null;
+  /**
+     * Path under the API base, e.g. podcasts/3/media
+     * @nullable
+     */
+  mediaUrl: string | null;
+  /** @nullable */
+  mediaType: string | null;
+  /**
+     * Full image URL or a path under the API base
+     * @nullable
+     */
+  coverUrl: string | null;
+  /**
+     * Cover + audio merged into a video - making, ready or failed
+     * @nullable
+     */
+  videoStatus?: string | null;
+  /** @nullable */
+  videoError?: string | null;
+  /** @nullable */
+  guests: string | null;
+  /** @nullable */
+  category: string | null;
+  /** @nullable */
+  durationMinutes: number | null;
+  published: boolean;
+  /** @nullable */
+  publishedAt: string | null;
+  views: number;
+  likes: number;
+  comments: number;
+  liked: boolean;
+  createdAt: string;
+}
+
+export interface PodcastComment {
+  id: number;
+  episodeId: number;
+  name: string;
+  body: string;
+  /** @nullable */
+  reply: string | null;
+  pinned: boolean;
+  hidden: boolean;
+  createdAt: string;
+}
+
+export type PodcastEpisodeDetail = PodcastEpisode & {
+  commentList: PodcastComment[];
+  /** Other recent episodes */
+  more: PodcastEpisode[];
+};
+
+export interface PodcastEpisodeInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title?: string;
+  /**
+     * @maxLength 8000
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  question?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  youtubeUrl?: string | null;
+  /** @nullable */
+  mediaObjectPath?: string | null;
+  /** @nullable */
+  coverObjectPath?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  guests?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  category?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     * @nullable
+     */
+  durationMinutes?: number | null;
+  published?: boolean;
+}
+
+export interface PodcastCommentInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 1500
+     */
+  body: string;
+  /** Leave empty (spam trap) */
+  website?: string;
+}
+
+export interface PodcastCommentModeration {
+  hidden?: boolean;
+  pinned?: boolean;
+  /**
+     * @maxLength 1500
+     * @nullable
+     */
+  reply?: string | null;
+}
+
+export interface PodcastLikeResult {
+  liked: boolean;
+  likes: number;
+}
+
+export interface SessionInfo {
+  id: string;
+  current: boolean;
+  device: string;
+  /** @nullable */
+  ipPrefix: string | null;
+  createdAt: string;
+  /** @nullable */
+  lastSeenAt: string | null;
+  expiresAt: string;
+}
+
+export interface ChangePasswordBody {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  currentPassword: string;
+  /**
+     * @minLength 8
+     * @maxLength 200
+     */
+  newPassword: string;
+}
+
+export interface SignInActivity {
+  at: string;
+  success: boolean;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -55,6 +222,35 @@ export const UserProfileRole = {
   admin: 'admin',
 } as const;
 
+export type FirmStatus = typeof FirmStatus[keyof typeof FirmStatus];
+
+
+export const FirmStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface Firm {
+  id: number;
+  name: string;
+  hasLogo: boolean;
+  /**
+     * Path under the API base, e.g. firms/3/logo
+     * @nullable
+     */
+  logoUrl: string | null;
+  /** @nullable */
+  address: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  city: string | null;
+  status: FirmStatus;
+  createdAt: string;
+}
+
 export interface UserProfile {
   id: number;
   email: string;
@@ -62,9 +258,209 @@ export interface UserProfile {
   /** client = accused/advocate/CA workspace; investigation = authorised officer workspace */
   workspace: UserProfileWorkspace;
   role: UserProfileRole;
+  /** True for the audit administrator, who sees every user's audit history */
+  canViewAudit?: boolean;
+  /** True for the two platform super admins, who alone see legal-search spend and billing */
+  isSuperAdmin?: boolean;
   /** @nullable */
   organisation?: string | null;
   onboarded: boolean;
+  /** @nullable */
+  mobile?: string | null;
+  /** @nullable */
+  barEnrolment?: string | null;
+  /** @nullable */
+  city?: string | null;
+  isFirmAdmin: boolean;
+  firm: Firm | null;
+}
+
+export type Profession = typeof Profession[keyof typeof Profession];
+
+
+export const Profession = {
+  individual: 'individual',
+  advocate: 'advocate',
+  chartered_accountant: 'chartered_accountant',
+  investigation_officer: 'investigation_officer',
+} as const;
+
+export interface SignUpBody {
+  email: string;
+  /**
+     * @minLength 8
+     * @maxLength 200
+     */
+  password: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  displayName: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  firmName: string;
+  /**
+     * @minLength 7
+     * @maxLength 20
+     */
+  mobile: string;
+  role: Profession;
+  /** @maxLength 60 */
+  barEnrolment?: string;
+  /** @maxLength 80 */
+  city?: string;
+}
+
+export type FirmSummary = Firm & {
+  userCount: number;
+  caseCount: number;
+  admins: string[];
+};
+
+export interface FirmUserCreate {
+  email: string;
+  /**
+     * @minLength 8
+     * @maxLength 200
+     */
+  password: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  displayName: string;
+  role: Profession;
+  /** @maxLength 20 */
+  mobile?: string;
+  /** @maxLength 60 */
+  barEnrolment?: string;
+  /** @maxLength 80 */
+  city?: string;
+  isFirmAdmin?: boolean;
+}
+
+export interface FirmCreate {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name: string;
+  /** @maxLength 400 */
+  address?: string;
+  /** @maxLength 20 */
+  phone?: string;
+  /** @maxLength 200 */
+  email?: string;
+  /** @maxLength 80 */
+  city?: string;
+  admin: FirmUserCreate;
+}
+
+/**
+ * Super admin only
+ */
+export type FirmUpdateStatus = typeof FirmUpdateStatus[keyof typeof FirmUpdateStatus];
+
+
+export const FirmUpdateStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface FirmUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name?: string;
+  /**
+     * @maxLength 400
+     * @nullable
+     */
+  address?: string | null;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  phone?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  city?: string | null;
+  /** Super admin only */
+  status?: FirmUpdateStatus;
+  /**
+     * Object path of an uploaded logo image; null removes the logo
+     * @nullable
+     */
+  logoObjectPath?: string | null;
+}
+
+export interface FirmUser {
+  id: number;
+  email: string;
+  displayName: string;
+  role: string;
+  /** @nullable */
+  mobile: string | null;
+  /** @nullable */
+  barEnrolment: string | null;
+  /** @nullable */
+  city: string | null;
+  isFirmAdmin: boolean;
+  isSuperAdmin: boolean;
+  isActive: boolean;
+  /** @nullable */
+  firmId: number | null;
+  createdAt: string;
+}
+
+export interface FirmUserUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  displayName?: string;
+  role?: Profession;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  mobile?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  barEnrolment?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  city?: string | null;
+  isFirmAdmin?: boolean;
+  isActive?: boolean;
+  /** Super admin only */
+  isSuperAdmin?: boolean;
+  /**
+     * Sets a new password
+     * @minLength 8
+     * @maxLength 200
+     */
+  password?: string;
+}
+
+export interface SignInBody {
+  email: string;
+  password: string;
 }
 
 export type UserProfileUpdateWorkspace = typeof UserProfileUpdateWorkspace[keyof typeof UserProfileUpdateWorkspace];
@@ -91,6 +487,21 @@ export interface UserProfileUpdate {
   role?: UserProfileUpdateRole;
   /** @nullable */
   organisation?: string | null;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  mobile?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  barEnrolment?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  city?: string | null;
 }
 
 export interface ServiceStatus {
@@ -128,6 +539,47 @@ export const DocumentCategory = {
   other: 'other',
 } as const;
 
+/**
+ * Search indexing status
+ */
+export type DocumentIndexStatus = typeof DocumentIndexStatus[keyof typeof DocumentIndexStatus];
+
+
+export const DocumentIndexStatus = {
+  not_indexed: 'not_indexed',
+  queued: 'queued',
+  processing: 'processing',
+  indexed: 'indexed',
+  failed: 'failed',
+} as const;
+
+export type StatementSummaryStatus = typeof StatementSummaryStatus[keyof typeof StatementSummaryStatus];
+
+
+export const StatementSummaryStatus = {
+  ties: 'ties',
+  does_not_tie: 'does_not_tie',
+  not_checkable: 'not_checkable',
+} as const;
+
+export interface StatementSummary {
+  status: StatementSummaryStatus;
+  rowCount: number;
+  totalDebit: number;
+  totalCredit: number;
+  /** @nullable */
+  openingBalance?: number | null;
+  /** @nullable */
+  closingBalance?: number | null;
+  /** Places where the running balance does not follow from the rows read */
+  gaps: number;
+  /** Rows to check against the original page */
+  flaggedRows: number;
+  editedRows: number;
+  /** Rows already sent to Transactions */
+  sentRows: number;
+}
+
 export interface Document {
   id: number;
   caseId: number;
@@ -150,6 +602,33 @@ export interface Document {
   transactionIds: number[];
   /** @nullable */
   uploadedBy?: string | null;
+  /** Search indexing status */
+  indexStatus?: DocumentIndexStatus;
+  /**
+     * text | vision | mixed
+     * @nullable
+     */
+  indexMethod?: string | null;
+  indexedPages?: number;
+  /**
+     * While reading: how far it has got, e.g. Read 3 of 8 pages
+     * @nullable
+     */
+  indexProgress?: string | null;
+  /** Pages read by the vision model (scanned or containing images) */
+  visionPages?: number;
+  indexedChunks?: number;
+  /** @nullable */
+  indexError?: string | null;
+  /** @nullable */
+  indexedAt?: string | null;
+  /**
+     * Bank account the statement rows are sent to as soon as reading finishes
+     * @nullable
+     */
+  importAccountId?: number | null;
+  /** Result of reading this document as a bank statement; null when it has no statement rows */
+  statement?: StatementSummary | null;
   createdAt: string;
 }
 
@@ -182,6 +661,8 @@ export type DeadlineKind = typeof DeadlineKind[keyof typeof DeadlineKind];
 export const DeadlineKind = {
   query_response: 'query_response',
   case_submission: 'case_submission',
+  hearing: 'hearing',
+  limitation: 'limitation',
 } as const;
 
 export interface Deadline {
@@ -198,6 +679,14 @@ export type CaseCaseType = typeof CaseCaseType[keyof typeof CaseCaseType];
 
 
 export const CaseCaseType = {
+  civil_suit: 'civil_suit',
+  criminal_matter: 'criminal_matter',
+  writ_petition: 'writ_petition',
+  family_matrimonial: 'family_matrimonial',
+  commercial_corporate: 'commercial_corporate',
+  property_revenue: 'property_revenue',
+  consumer_arbitration: 'consumer_arbitration',
+  labour_service: 'labour_service',
   lokayukta_da: 'lokayukta_da',
   income_tax_scrutiny: 'income_tax_scrutiny',
   income_tax_assessment: 'income_tax_assessment',
@@ -273,6 +762,14 @@ export type CaseInputCaseType = typeof CaseInputCaseType[keyof typeof CaseInputC
 
 
 export const CaseInputCaseType = {
+  civil_suit: 'civil_suit',
+  criminal_matter: 'criminal_matter',
+  writ_petition: 'writ_petition',
+  family_matrimonial: 'family_matrimonial',
+  commercial_corporate: 'commercial_corporate',
+  property_revenue: 'property_revenue',
+  consumer_arbitration: 'consumer_arbitration',
+  labour_service: 'labour_service',
   lokayukta_da: 'lokayukta_da',
   income_tax_scrutiny: 'income_tax_scrutiny',
   income_tax_assessment: 'income_tax_assessment',
@@ -328,6 +825,14 @@ export type CaseUpdateCaseType = typeof CaseUpdateCaseType[keyof typeof CaseUpda
 
 
 export const CaseUpdateCaseType = {
+  civil_suit: 'civil_suit',
+  criminal_matter: 'criminal_matter',
+  writ_petition: 'writ_petition',
+  family_matrimonial: 'family_matrimonial',
+  commercial_corporate: 'commercial_corporate',
+  property_revenue: 'property_revenue',
+  consumer_arbitration: 'consumer_arbitration',
+  labour_service: 'labour_service',
   lokayukta_da: 'lokayukta_da',
   income_tax_scrutiny: 'income_tax_scrutiny',
   income_tax_assessment: 'income_tax_assessment',
@@ -739,6 +1244,16 @@ export interface Transaction {
   documentIds: number[];
   /** True when a user corrected imported values; originals preserved in history */
   isEdited: boolean;
+  /**
+     * Statement document this entry was read from
+     * @nullable
+     */
+  sourceDocumentId?: number | null;
+  /**
+     * Page of that document
+     * @nullable
+     */
+  sourcePage?: number | null;
 }
 
 export type TransactionDetailOriginal = {
@@ -758,6 +1273,8 @@ export interface AuditLog {
   caseTitle?: string | null;
   /** @nullable */
   userName?: string | null;
+  /** @nullable */
+  userEmail?: string | null;
   action: string;
   entityType: string;
   /** @nullable */
@@ -1133,6 +1650,155 @@ export interface BlindSpotReview {
   reviewStatus: BlindSpotReviewReviewStatus;
   /** @nullable */
   reviewNote?: string | null;
+}
+
+export type TaxDeclarationSource = typeof TaxDeclarationSource[keyof typeof TaxDeclarationSource];
+
+
+export const TaxDeclarationSource = {
+  itr: 'itr',
+  ais: 'ais',
+  tis: 'tis',
+  form_26as: 'form_26as',
+  form_16: 'form_16',
+} as const;
+
+export type TaxDeclarationHead = typeof TaxDeclarationHead[keyof typeof TaxDeclarationHead];
+
+
+export const TaxDeclarationHead = {
+  salary: 'salary',
+  house_property: 'house_property',
+  business_profession: 'business_profession',
+  capital_gains: 'capital_gains',
+  other_sources: 'other_sources',
+  exempt_income: 'exempt_income',
+} as const;
+
+export interface TaxDeclaration {
+  id: number;
+  caseId: number;
+  /** e.g. 2019-20 */
+  financialYear: string;
+  /** e.g. 2020-21 (derived) */
+  assessmentYear: string;
+  source: TaxDeclarationSource;
+  head: TaxDeclarationHead;
+  amount: number;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  documentId?: number | null;
+  /** @nullable */
+  notes?: string | null;
+  createdAt: string;
+}
+
+export type TaxDeclarationInputSource = typeof TaxDeclarationInputSource[keyof typeof TaxDeclarationInputSource];
+
+
+export const TaxDeclarationInputSource = {
+  itr: 'itr',
+  ais: 'ais',
+  tis: 'tis',
+  form_26as: 'form_26as',
+  form_16: 'form_16',
+} as const;
+
+export type TaxDeclarationInputHead = typeof TaxDeclarationInputHead[keyof typeof TaxDeclarationInputHead];
+
+
+export const TaxDeclarationInputHead = {
+  salary: 'salary',
+  house_property: 'house_property',
+  business_profession: 'business_profession',
+  capital_gains: 'capital_gains',
+  other_sources: 'other_sources',
+  exempt_income: 'exempt_income',
+} as const;
+
+export interface TaxDeclarationInput {
+  /** @pattern ^\d{4}-\d{2}$ */
+  financialYear: string;
+  source: TaxDeclarationInputSource;
+  head: TaxDeclarationInputHead;
+  /** @minimum 0 */
+  amount: number;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  documentId?: number | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface TaxSourceFigures {
+  /** @nullable */
+  itr: number | null;
+  /** @nullable */
+  ais: number | null;
+  /** @nullable */
+  tis: number | null;
+  /** @nullable */
+  form_26as: number | null;
+  /** @nullable */
+  form_16: number | null;
+}
+
+export type TaxHeadComparisonStatus = typeof TaxHeadComparisonStatus[keyof typeof TaxHeadComparisonStatus];
+
+
+export const TaxHeadComparisonStatus = {
+  consistent: 'consistent',
+  difference: 'difference',
+  itr_missing: 'itr_missing',
+  no_data: 'no_data',
+} as const;
+
+export interface TaxHeadComparison {
+  head: string;
+  /** Approved bank credits mapped to this head */
+  bankCredits: number;
+  reported: TaxSourceFigures;
+  /**
+     * bankCredits - ITR (null when no ITR figure)
+     * @nullable
+     */
+  bankVsItr: number | null;
+  /**
+     * AIS - ITR (null unless both are recorded)
+     * @nullable
+     */
+  aisVsItr: number | null;
+  status: TaxHeadComparisonStatus;
+  transactionIds: number[];
+}
+
+export interface TaxYearComparison {
+  financialYear: string;
+  assessmentYear: string;
+  heads: TaxHeadComparison[];
+  /** All credits excluding approved own-account transfers / duplicates */
+  totalCredits: number;
+  incomeCredits: number;
+  /** Loans */
+  receiptCredits: number;
+  unclassifiedCredits: number;
+  excludedTransfers: number;
+  /**
+     * Sum of ITR heads (null when no ITR recorded)
+     * @nullable
+     */
+  declaredIncome: number | null;
+  observations: string[];
+}
+
+export interface IncomeTaxComparison {
+  years: TaxYearComparison[];
+  /** Differences at or below this amount are shown as consistent */
+  threshold: number;
+  notes: string[];
+  disclaimer: string;
 }
 
 export type AssetAssetType = typeof AssetAssetType[keyof typeof AssetAssetType];
@@ -1694,6 +2360,278 @@ export interface DraftResponse {
   message?: string | null;
 }
 
+export type StatementGapKind = typeof StatementGapKind[keyof typeof StatementGapKind];
+
+
+export const StatementGapKind = {
+  row: 'row',
+  between_pages: 'between_pages',
+  printed_total: 'printed_total',
+} as const;
+
+export interface StatementGap {
+  page: number;
+  /**
+     * The row at which the gap shows
+     * @nullable
+     */
+  rowNo?: number | null;
+  /** Balance the rows before this point add up to */
+  expected: number;
+  /** Balance printed on the statement at this point */
+  printed: number;
+  /** printed - expected: positive = a credit of this amount is unaccounted, negative = a debit */
+  gap: number;
+  kind: StatementGapKind;
+  note?: string;
+}
+
+export type StatementTallyStatus = typeof StatementTallyStatus[keyof typeof StatementTallyStatus];
+
+
+export const StatementTallyStatus = {
+  ties: 'ties',
+  does_not_tie: 'does_not_tie',
+  not_checkable: 'not_checkable',
+} as const;
+
+export interface StatementTally {
+  status: StatementTallyStatus;
+  /** @nullable */
+  openingBalance?: number | null;
+  /** @nullable */
+  closingBalance?: number | null;
+  rowCount: number;
+  totalDebit: number;
+  totalCredit: number;
+  /** @nullable */
+  printedTotalDebit?: number | null;
+  /** @nullable */
+  printedTotalCredit?: number | null;
+  breaks: StatementGap[];
+  flaggedRows: number;
+  editedRows: number;
+  /** How the rows were read: code, or the names of the AI readers */
+  readers: string[];
+  warnings: string[];
+  updatedAt: string;
+}
+
+export type StatementRowKind = typeof StatementRowKind[keyof typeof StatementRowKind];
+
+
+export const StatementRowKind = {
+  txn: 'txn',
+  brought_forward: 'brought_forward',
+  carried_forward: 'carried_forward',
+  total: 'total',
+} as const;
+
+export type StatementRowCheck = typeof StatementRowCheck[keyof typeof StatementRowCheck];
+
+
+export const StatementRowCheck = {
+  ok: 'ok',
+  corrected: 'corrected',
+  review: 'review',
+  opening: 'opening',
+  unchecked: 'unchecked',
+  summary: 'summary',
+} as const;
+
+export type StatementRowReader = typeof StatementRowReader[keyof typeof StatementRowReader];
+
+
+export const StatementRowReader = {
+  code: 'code',
+  reader_a: 'reader_a',
+  reader_b: 'reader_b',
+  both: 'both',
+  reread: 'reread',
+  user: 'user',
+} as const;
+
+export interface StatementRow {
+  id: number;
+  documentId: number;
+  page: number;
+  /** Position in the statement */
+  seq: number;
+  /**
+     * Row number used in answers and references; null for summary lines
+     * @nullable
+     */
+  rowNo?: number | null;
+  kind: StatementRowKind;
+  /** Date as printed */
+  dateText: string;
+  /** @nullable */
+  txnDate?: string | null;
+  ref: string;
+  particulars: string;
+  /** @nullable */
+  debit?: number | null;
+  /** @nullable */
+  credit?: number | null;
+  /** @nullable */
+  balance?: number | null;
+  check: StatementRowCheck;
+  reader: StatementRowReader;
+  /**
+     * Why a person should look at this row
+     * @nullable
+     */
+  flag?: string | null;
+  needsReview: boolean;
+  isConfirmed: boolean;
+  isEdited: boolean;
+  isAdded: boolean;
+  isRemoved: boolean;
+  /** @nullable */
+  editReason?: string | null;
+  origDateText: string;
+  origRef: string;
+  origParticulars: string;
+  /** @nullable */
+  origDebit?: number | null;
+  /** @nullable */
+  origCredit?: number | null;
+  /** @nullable */
+  origBalance?: number | null;
+  /** @nullable */
+  suggestedCategory?: string | null;
+  /** @nullable */
+  suggestedParty?: string | null;
+  /** @nullable */
+  suggestionReason?: string | null;
+  /** @nullable */
+  transactionId?: number | null;
+}
+
+export interface DocumentStatement {
+  documentId: number;
+  caseId: number;
+  name: string;
+  pageCount: number;
+  /** Page images are available (PDF and image files) */
+  hasPageImages: boolean;
+  /** The document is being read right now */
+  reading: boolean;
+  /** @nullable */
+  readError?: string | null;
+  tally?: StatementTally | null;
+  rows: StatementRow[];
+}
+
+export interface StatementRowUpdate {
+  date?: string;
+  ref?: string;
+  particulars?: string;
+  /** @nullable */
+  debit?: number | null;
+  /** @nullable */
+  credit?: number | null;
+  /** @nullable */
+  balance?: number | null;
+  /** The row was checked against the original and is right as read */
+  confirmed?: boolean;
+  /** true: this line is not a transaction on the page; false: restore it */
+  removed?: boolean;
+  /** Required when values change or a row is removed or restored */
+  reason?: string;
+}
+
+export interface StatementRowAdd {
+  /**
+     * The new row is placed after this row; null places it first
+     * @nullable
+     */
+  afterRowId?: number | null;
+  /** @minimum 1 */
+  page: number;
+  date: string;
+  ref?: string;
+  particulars: string;
+  /** @nullable */
+  debit?: number | null;
+  /** @nullable */
+  credit?: number | null;
+  /** @nullable */
+  balance?: number | null;
+  /** @minLength 3 */
+  reason: string;
+}
+
+export interface StatementRowResult {
+  row: StatementRow;
+  tally: StatementTally;
+  /**
+     * Something the user should know about the effect of the change
+     * @nullable
+     */
+  notice?: string | null;
+}
+
+export interface StatementSendInput {
+  bankAccountId: number;
+}
+
+export type StatementSendResultSkippedItem = {
+  /** @nullable */
+  rowNo?: number | null;
+  page: number;
+  reason: string;
+};
+
+export interface StatementSendResult {
+  /** @nullable */
+  statementId?: number | null;
+  /** Transaction rows in the document */
+  rows: number;
+  sent: number;
+  alreadySent: number;
+  duplicatesSkipped: number;
+  skipped: StatementSendResultSkippedItem[];
+  flaggedSent: number;
+  /** @nullable */
+  tallyStatus?: string | null;
+  warnings: string[];
+}
+
+export interface StatementMapInput {
+  /** Map every row again instead of only rows without a suggestion */
+  remap?: boolean;
+}
+
+export type StatementMapResultUnmappedRowsItem = {
+  rowNo: number;
+  page: number;
+  date: string;
+  particulars: string;
+  /** @nullable */
+  debit?: number | null;
+  /** @nullable */
+  credit?: number | null;
+  /** @nullable */
+  reason?: string | null;
+};
+
+export type StatementMapResultByHeadItem = {
+  head: string;
+  entries: number;
+  debit: number;
+  credit: number;
+};
+
+export interface StatementMapResult {
+  total: number;
+  mapped: number;
+  byModel: number;
+  byRule: number;
+  unmappedRows: StatementMapResultUnmappedRowsItem[];
+  byHead: StatementMapResultByHeadItem[];
+}
+
 export type DocumentInputCategory = typeof DocumentInputCategory[keyof typeof DocumentInputCategory];
 
 
@@ -1735,6 +2673,11 @@ export interface DocumentInput {
   financialYear?: string | null;
   /** @nullable */
   previousVersionId?: number | null;
+  /**
+     * Send the statement rows to this bank account as soon as the document has been read
+     * @nullable
+     */
+  importToAccountId?: number | null;
 }
 
 export type DocumentUpdateCategory = typeof DocumentUpdateCategory[keyof typeof DocumentUpdateCategory];
@@ -1950,6 +2893,8 @@ export type AssistantMessageCitationsItem = {
   kind: AssistantMessageCitationsItemKind;
   id: number;
   label: string;
+  /** Page of the document the answer relied on */
+  page?: number;
 };
 
 export interface AssistantMessage {
@@ -1963,9 +2908,22 @@ export interface AssistantMessage {
   createdAt: string;
 }
 
+/**
+ * Answer language: English (default) or Kannada
+ */
+export type AssistantQuestionLanguage = typeof AssistantQuestionLanguage[keyof typeof AssistantQuestionLanguage];
+
+
+export const AssistantQuestionLanguage = {
+  en: 'en',
+  kn: 'kn',
+} as const;
+
 export interface AssistantQuestion {
   /** @minLength 1 */
   message: string;
+  /** Answer language: English (default) or Kannada */
+  language?: AssistantQuestionLanguage;
 }
 
 export type ReportTypeFormatsItem = typeof ReportTypeFormatsItem[keyof typeof ReportTypeFormatsItem];
@@ -1993,6 +2951,10 @@ export interface GeneratedReport {
   generatedBy?: string | null;
   createdAt: string;
 }
+
+export type SignOutOtherSessions200 = {
+  removed: number;
+};
 
 export type ListCasesParams = {
 search?: string;
@@ -2070,6 +3032,22 @@ export const ExportReportFormat = {
 export type ListAuditLogsParams = {
 caseId?: number;
 action?: string;
+/**
+ * Name or email contains
+ */
+user?: string;
+/**
+ * Case title contains
+ */
+caseTitle?: string;
+/**
+ * On or after this date (YYYY-MM-DD)
+ */
+from?: string;
+/**
+ * On or before this date (YYYY-MM-DD)
+ */
+to?: string;
 limit?: number;
 };
 

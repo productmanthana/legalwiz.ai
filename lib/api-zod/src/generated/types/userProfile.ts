@@ -5,6 +5,7 @@
  * FINTRACE API
  * OpenAPI spec version: 0.1.0
  */
+import type { Firm } from './firm';
 import type { UserProfileRole } from './userProfileRole';
 import type { UserProfileWorkspace } from './userProfileWorkspace';
 
@@ -15,7 +16,19 @@ export interface UserProfile {
   /** client = accused/advocate/CA workspace; investigation = authorised officer workspace */
   workspace: UserProfileWorkspace;
   role: UserProfileRole;
+  /** True for the audit administrator, who sees every user's audit history */
+  canViewAudit?: boolean;
+  /** True for the two platform super admins, who alone see legal-search spend and billing */
+  isSuperAdmin?: boolean;
   /** @nullable */
   organisation?: string | null;
   onboarded: boolean;
+  /** @nullable */
+  mobile?: string | null;
+  /** @nullable */
+  barEnrolment?: string | null;
+  /** @nullable */
+  city?: string | null;
+  isFirmAdmin: boolean;
+  firm: Firm | null;
 }

@@ -94,9 +94,9 @@ export function parseAmount(v: unknown): number | null {
   return neg ? -n : n;
 }
 
-type ColKey = "date" | "valueDate" | "description" | "reference" | "debit" | "credit" | "amount" | "drcr" | "balance";
+export type ColKey = "date" | "valueDate" | "description" | "reference" | "debit" | "credit" | "amount" | "drcr" | "balance";
 
-function classifyHeader(h: string): ColKey | null {
+export function classifyHeader(h: string): ColKey | null {
   const s = h.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
   if (!s) return null;
   if (/value ?d(ate|t)/.test(s)) return "valueDate";
@@ -104,15 +104,15 @@ function classifyHeader(h: string): ColKey | null {
   if (/withdraw|debit|^dr$|^dr amount|paid out/.test(s)) return "debit";
   if (/deposit|credit|^cr$|^cr amount|paid in/.test(s)) return "credit";
   if (/narration|description|particular|details|remarks|transaction remarks/.test(s)) return "description";
-  if (/chq|cheque|ref/.test(s)) return "reference";
+  if (/chq|cheque|ref|instrument|instr no|tran(saction)? id|txn id|utr/.test(s)) return "reference";
   if (/^(dr ?\/? ?cr|type|cr ?\/? ?dr)$/.test(s)) return "drcr";
   if (/amount/.test(s)) return "amount";
   if (/date|^dt$/.test(s)) return "date";
   return null;
 }
 
-function findHeader(grid: unknown[][]): { index: number; map: Partial<Record<ColKey, number>> } | null {
-  for (let i = 0; i < Math.min(grid.length, 30); i++) {
+export function findHeader(grid: unknown[][], maxRows = 30): { index: number; map: Partial<Record<ColKey, number>> } | null {
+  for (let i = 0; i < Math.min(grid.length, maxRows); i++) {
     const row = grid[i] ?? [];
     const map: Partial<Record<ColKey, number>> = {};
     row.forEach((cell, idx) => {

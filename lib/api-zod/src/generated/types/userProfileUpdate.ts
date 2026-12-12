@@ -14,4 +14,19 @@ export interface UserProfileUpdate {
   role?: UserProfileUpdateRole;
   /** @nullable */
   organisation?: string | null;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  mobile?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  barEnrolment?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  city?: string | null;
 }

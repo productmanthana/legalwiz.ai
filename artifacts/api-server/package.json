@@ -7,14 +7,15 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@clerk/express": "^2.1.98",
-    "@clerk/shared": "^4.49.0",
     "@google-cloud/storage": "^9.0.0",
+    "@google/genai": "^3.8.0",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
+    "@workspace/integrations-openai-ai-server": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "docx": "^9.16.0",
@@ -22,13 +23,15 @@
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "google-auth-library": "^11.3.4",
-    "http-proxy-middleware": "^4.2.2",
+    "helmet": "^8.3.0",
+    "mammoth": "^1.13.0",
+    "openai": "^6.49.0",
     "papaparse": "^5.7.1",
     "pdfkit": "^0.21.0",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0",
-    "xlsx": "^0.18.5",
-    "@workspace/integrations-openai-ai-server": "workspace:*"
+    "weaviate-client": "^3.15.3",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
@@ -40,6 +43,7 @@
     "esbuild": "0.28.2",
     "esbuild-plugin-pino": "^2.3.3",
     "pino-pretty": "^13.2.0",
-    "thread-stream": "3.1.0"
+    "thread-stream": "3.1.0",
+    "vitest": "^5.1.2"
   }
 }

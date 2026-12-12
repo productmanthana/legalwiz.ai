@@ -10,6 +10,14 @@ export type CaseInputCaseType = typeof CaseInputCaseType[keyof typeof CaseInputC
 
 
 export const CaseInputCaseType = {
+  civil_suit: 'civil_suit',
+  criminal_matter: 'criminal_matter',
+  writ_petition: 'writ_petition',
+  family_matrimonial: 'family_matrimonial',
+  commercial_corporate: 'commercial_corporate',
+  property_revenue: 'property_revenue',
+  consumer_arbitration: 'consumer_arbitration',
+  labour_service: 'labour_service',
   lokayukta_da: 'lokayukta_da',
   income_tax_scrutiny: 'income_tax_scrutiny',
   income_tax_assessment: 'income_tax_assessment',

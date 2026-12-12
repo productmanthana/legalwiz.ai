@@ -70,7 +70,7 @@ const toneMap: Record<string, string> = {
   success: "bg-[hsl(var(--success)/0.09)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.25)]",
 };
 
-export function Tag({ children, tone = "muted", className, ...rest }: { children: ReactNode; tone?: keyof typeof toneMap; className?: string; "data-testid"?: string }) {
+export function Tag({ children, tone = "muted", className, ...rest }: { children: ReactNode; tone?: keyof typeof toneMap; className?: string; title?: string; "data-testid"?: string }) {
   return <span {...rest} className={cn("inline-flex items-center gap-1 rounded border px-1.5 py-[1px] text-[10.5px] font-semibold tracking-wide whitespace-nowrap", toneMap[tone], className)}>{children}</span>;
 }
 
@@ -106,7 +106,7 @@ export function EmptyState({ icon, title, body, action }: { icon?: ReactNode; ti
   return (
     <div className="flex flex-col items-center justify-center text-center py-12 px-6 rise" data-testid="empty-state">
       <div className="relative mb-4">
-        <div className="h-14 w-14 rounded-xl border bg-card shadow-sm grid place-items-center text-[hsl(var(--teal))] rotate-[-4deg]">{icon ?? <Inbox className="h-6 w-6" />}</div>
+        <div className="h-14 w-14 rounded-xl border bg-card shadow-sm grid grid-cols-1 place-items-center text-[hsl(var(--teal))] rotate-[-4deg]">{icon ?? <Inbox className="h-6 w-6" />}</div>
         <div className="absolute -z-0 inset-0 translate-x-2 translate-y-1.5 rounded-xl border border-dashed" />
       </div>
       <div className="font-display text-lg">{title}</div>

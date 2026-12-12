@@ -61,6 +61,19 @@ export const documentsTable = pgTable("documents", {
   isArchived: boolean("is_archived").notNull().default(false),
   transactionIds: jsonb("transaction_ids").$type<number[]>().notNull().default([]),
   uploadedBy: text("uploaded_by"),
+  /** Search indexing (Weaviate): not_indexed | queued | processing | indexed | failed */
+  indexStatus: text("index_status").notNull().default("not_indexed"),
+  /** How content was extracted: text | vision | mixed */
+  indexMethod: text("index_method"),
+  indexedPages: integer("indexed_pages").notNull().default(0),
+  /** While a document is being read: how far reading has got, e.g. "Read 3 of 8 pages". */
+  indexProgress: text("index_progress"),
+  visionPages: integer("vision_pages").notNull().default(0),
+  indexedChunks: integer("indexed_chunks").notNull().default(0),
+  indexError: text("index_error"),
+  indexedAt: timestamp("indexed_at", { withTimezone: true }),
+  /** Bank account the statement rows are sent to as soon as reading finishes (PDF import from the Accounts tab). */
+  importAccountId: integer("import_account_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("documents_case_idx").on(t.caseId)]);
 
@@ -103,7 +116,7 @@ export const assistantMessagesTable = pgTable("assistant_messages", {
   userId: integer("user_id").notNull(),
   role: text("role").notNull(),
   content: text("content").notNull(),
-  citations: jsonb("citations").$type<{ kind: string; id: number; label: string }[]>().notNull().default([]),
+  citations: jsonb("citations").$type<{ kind: string; id: number; label: string; page?: number }[]>().notNull().default([]),
   available: boolean("available").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -119,9 +119,10 @@ router.post("/bank-accounts/:accountId/statements", async (req, res): Promise<vo
   const baseStmt = { caseId: ctx.c.id, bankAccountId: acct.id, fileName: input.fileName, fileType: input.fileType, fileHash, documentId: input.documentId ?? null };
 
   if (input.fileType === "pdf") {
-    const msg = "PDF statements need OCR, which is not configured. Download the statement as CSV or Excel from net banking and import that file instead.";
+    // PDF and scanned statements are read as documents (upload with importToAccountId); this endpoint takes CSV and Excel only.
+    const msg = "PDF and scanned statements are read from Documents: upload the file there as a Bank statement, check the rows, then send them to this account.";
     const [s] = await db.insert(bankStatementsTable).values({ ...baseStmt, status: "unsupported", warnings: [msg] }).returning();
-    await audit(req, { caseId: ctx.c.id, caseTitle: ctx.c.title, action: "statement.import_unsupported", entityType: "statement", entityId: s!.id, summary: `PDF statement "${input.fileName}" could not be read (OCR unavailable)` });
+    await audit(req, { caseId: ctx.c.id, caseTitle: ctx.c.title, action: "statement.import_unsupported", entityType: "statement", entityId: s!.id, summary: `PDF statement "${input.fileName}" was not imported here (PDF statements are read from Documents)` });
     res.status(201).json({ statementId: s!.id, status: "unsupported", rowsRead: 0, imported: 0, duplicatesSkipped: 0, detectedColumns: [], errors: [msg], warnings: [], balanceCheck: { status: "not_available", computedClosing: null, declaredClosing: input.declaredClosingBalance ?? null, breaks: 0 } });
     return;
   }

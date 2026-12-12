@@ -82,7 +82,7 @@ function Body({ c }: { c: Case }) {
   return (
     <div className="space-y-5">
       <Link href={`/cases/${caseId}/queries`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" data-testid="link-back"><ArrowLeft className="h-3.5 w-3.5" />All queries</Link>
-      <div className="grid xl:grid-cols-[1.6fr_1fr] gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] gap-5">
         <div className="space-y-5">
           <div className="rounded-lg border bg-card shadow-xs p-5 rise">
             <div className="flex flex-wrap items-center gap-2">
@@ -96,9 +96,9 @@ function Body({ c }: { c: Case }) {
           </div>
           {!!d.relatedTransactions.length && (
             <Panel title="Related transactions" bodyClass="p-0">
-              <table className="w-full text-[12.5px] dense-table"><tbody>{d.relatedTransactions.map((t) => (
+              <div className="overflow-x-auto"><table className="w-full text-[12.5px] dense-table"><tbody>{d.relatedTransactions.map((t) => (
                 <tr key={t.id}><td className="num text-muted-foreground">{fdate(t.txnDate)}</td><td className="num text-[11px]">{t.maskedAccountNumber}</td><td className="max-w-[340px] truncate">{t.description}</td><td>{human(t.category)}</td><td className="text-right">{t.credit ? <Money v={t.credit} className="text-[hsl(var(--teal))]" /> : <Money v={-t.debit} />}</td></tr>
-              ))}</tbody></table>
+              ))}</tbody></table></div>
             </Panel>
           )}
           <div>
@@ -110,7 +110,7 @@ function Body({ c }: { c: Case }) {
           {a.canEdit && (
             <Panel title="Write a response" actions={
               <Button size="sm" variant="outline" disabled={gen.isPending} data-testid="button-generate-draft" onClick={() => gen.mutate({ queryId }, { onSuccess: setDraft, onError: fail })}>
-                {gen.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}Generate AI draft</Button>}>
+                {gen.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}{gen.isPending ? "AI legal agents are drafting…" : "Generate AI draft"}</Button>}>
               {draft && (
                 <div className="mb-4 rounded-lg border border-[hsl(var(--accent-border))] bg-accent/30 p-4 rise" data-testid="panel-ai-draft">
                   {!draft.available ? (
@@ -167,7 +167,7 @@ function Body({ c }: { c: Case }) {
               ))}</ol>
             )}
           </Panel>
-          <Notice>Responses and assessments are working records. Neither FINTRACE nor any AI output decides whether an explanation is legally sufficient.</Notice>
+          <Notice>Responses and assessments are working records. Neither vakilgenius.ai nor any AI output decides whether an explanation is legally sufficient.</Notice>
         </div>
       </div>
       <QueryFormDialog caseId={caseId} open={fu} onOpenChange={setFu} parentQueryId={queryId} />

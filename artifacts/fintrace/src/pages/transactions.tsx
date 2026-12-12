@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, Sparkles, Check, Loader2, Pencil, FileText, History, ListFilter, X } from "lucide-react";
+import { Search, Sparkles, Check, Loader2, Pencil, FileText, History, ListFilter, X, ExternalLink } from "lucide-react";
+import { Link } from "wouter";
 import {
   useListTransactions, useListBankAccounts, useListFamilyMembers, useListDocuments, useSuggestClassifications, useApproveSuggestion, useUpdateTransaction, useGetTransaction, useGetCaseSummary,
   getListTransactionsQueryKey, getGetTransactionQueryKey, getGetCaseSummaryQueryKey, getGetDashboardSummaryQueryKey, getGetIncomeExpenditureScheduleQueryKey, getGetDaCalculationQueryKey,
@@ -13,6 +14,7 @@ import { CaseLayout, access, useCaseId } from "@/components/case-layout";
 import { LoadingRows, ErrorState, EmptyState, Tag, StatusBadge, AiBadge, useInvalidate, Field, Notice, Money, nativeSelect, SavedTick, useSavedFlash, DemoBadge } from "@/components/common";
 import { TXN_CATEGORIES, fdate, fdatetime, human, n, errMsg } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
+import { statementPath } from "@/components/statement-tally";
 import { cn } from "@/lib/utils";
 
 const blank = { accountId: "", category: "", reviewStatus: "", reconciliationStatus: "", financialYear: "", direction: "", minAmount: "", search: "" };
@@ -20,6 +22,26 @@ const blank = { accountId: "", category: "", reviewStatus: "", reconciliationSta
 function useTxnInvalidate(caseId: number) {
   const inv = useInvalidate();
   return (id?: number) => inv(getListTransactionsQueryKey(caseId), getGetCaseSummaryQueryKey(caseId), getGetDashboardSummaryQueryKey(), getGetIncomeExpenditureScheduleQueryKey(caseId), getGetDaCalculationQueryKey(caseId), ...(id ? [getGetTransactionQueryKey(id)] : []));
+}
+
+/** The page of the statement this entry was read from, so it can be checked against the original. */
+function SourcePage({ caseId, documentId, page, row, name }: { caseId: number; documentId: number; page: number; row?: number | null; name?: string }) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const url = `${import.meta.env.BASE_URL}api/documents/${documentId}/pages/${page}/image`;
+  return (
+    <div className="rounded-md border p-3" data-testid="txn-source-page">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs min-w-0"><div className="text-[10.5px] uppercase tracking-wider font-semibold text-muted-foreground">Read from</div><div className="truncate">{name ?? "Statement document"} · page {page}{row ? ` · row ${row}` : ""}</div></div>
+        <div className="flex gap-1.5">
+          {!failed && <Button size="sm" variant="outline" onClick={() => setOpen(!open)} data-testid="button-view-source-page"><FileText />{open ? "Hide page" : "View page"}</Button>}
+          <Link href={statementPath(caseId, documentId)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline" data-testid="link-source-statement">All rows<ExternalLink className="h-3 w-3" /></Link>
+        </div>
+      </div>
+      {open && !failed && <div className="mt-2 max-h-[60vh] overflow-auto rounded border bg-white"><img src={url} alt={`Page ${page}`} className="w-full" onError={() => setFailed(true)} /></div>}
+      {failed && <div className="mt-1 text-[11px] text-muted-foreground">This file has no page picture (for example a spreadsheet). Open “All rows” to see the rows as read.</div>}
+    </div>
+  );
 }
 
 function Drawer({ id, onClose, canEdit, isDemo }: { id: number | null; onClose: () => void; canEdit: boolean; isDemo: boolean }) {
@@ -64,6 +86,7 @@ function Drawer({ id, onClose, canEdit, isDemo }: { id: number | null; onClose: 
               </div>
               <div className="flex flex-wrap gap-1.5 mt-3"><StatusBadge status={d.classificationStatus} /><StatusBadge status={d.reviewStatus} /><StatusBadge status={d.reconciliationStatus} />{d.isEdited && <Tag tone="brass">Corrected</Tag>}</div>
             </div>
+            {d.sourceDocumentId != null && d.sourcePage != null && <SourcePage caseId={caseId} documentId={d.sourceDocumentId} page={d.sourcePage} row={d.sourceRow} name={docs.data?.find((x) => x.id === d.sourceDocumentId)?.name} />}
             {d.isEdited && (
               <div className="rounded-md border border-dashed p-3">
                 <div className="text-[10.5px] uppercase tracking-wider font-semibold text-muted-foreground mb-1">Original imported values</div>
@@ -208,7 +231,7 @@ function Body({ c }: { c: Case }) {
       </div>
       <div className="rounded-lg border bg-card overflow-hidden">
         {q.isLoading ? <div className="p-4"><LoadingRows rows={12} /></div> : q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div> : !rows.length ? (
-          <EmptyState title={active ? "No entries match" : "No transactions imported"} body={active ? "Loosen a filter to see more." : "Import a statement from the Accounts tab."} />
+          <EmptyState title={active ? "No entries match" : "No transactions imported"} body={active ? "Loosen a filter to see more." : "Import a statement from the Accounts tab, or upload it under Documents and send its rows here."} />
         ) : (
           <div className="overflow-auto max-h-[calc(100dvh-280px)]">
             <table className="w-full text-[12.5px] dense-table">

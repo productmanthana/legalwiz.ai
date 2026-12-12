@@ -88,7 +88,7 @@ function Body({ c }: { c: Case }) {
           {sch.data.periods.map((p) => (
             <Panel key={p.period} title={<span className="font-display text-base">{gran === "annual" ? `FY ${p.period}` : p.period}</span>}
               actions={<span className="text-xs num text-muted-foreground">Inc {inrCompact(p.totalIncome)} · Rec {inrCompact(p.totalReceipts)} · Exp {inrCompact(p.totalExpenditure)}</span>} bodyClass="p-0">
-              <div className="grid lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x">
+              <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x">
                 {SECTIONS.map((s) => {
                   const lines = p.lines.filter((l) => l.section === s.k);
                   const total = s.k === "income" ? p.totalIncome : s.k === "receipt" ? p.totalReceipts : p.totalExpenditure;
@@ -97,12 +97,12 @@ function Body({ c }: { c: Case }) {
                       <div className={cn("px-3 py-2 border-b", s.k === "receipt" && "bg-[hsl(var(--brass-soft))]/50")}>
                         <div className="text-xs font-semibold">{s.t}</div><div className="text-[10.5px] text-muted-foreground">{s.d}</div>
                       </div>
-                      <table className="w-full text-[12.5px] dense-table">
+                      <div className="overflow-x-auto"><table className="w-full text-[12.5px] dense-table">
                         <tbody>
                           {!lines.length ? <tr><td className="text-xs text-muted-foreground" colSpan={2}>None recorded</td></tr> : lines.map((l) => <Fragment key={l.category}><Line l={l} /></Fragment>)}
                         </tbody>
                         <tfoot><tr className="border-t font-semibold"><td className="text-xs">Total</td><td className="text-right"><Money v={total} /></td></tr></tfoot>
-                      </table>
+                      </table></div>
                     </div>
                   );
                 })}

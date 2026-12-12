@@ -1,7 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, Upload, Landmark, Loader2, CheckCircle2, XCircle, AlertTriangle, FileUp } from "lucide-react";
+import { Link } from "wouter";
 import {
   useListBankAccounts, useCreateBankAccount, useUpdateBankAccount, useDeleteBankAccount, useImportStatement, useListStatements, useListFamilyMembers,
+  useRequestUploadUrl, useCreateDocument, useGetDocumentStatement, getGetDocumentStatementQueryKey, getListDocumentsQueryKey,
   getListBankAccountsQueryKey, getListStatementsQueryKey, getListTransactionsQueryKey, getGetCaseSummaryQueryKey, getGetDashboardSummaryQueryKey, getGetFinancialOverviewQueryKey,
   type Case, type BankAccount, type BankAccountInput, type StatementImportResult, type StatementImportInputFileType,
 } from "@workspace/api-client-react";
@@ -14,6 +16,63 @@ import { EntityFormDialog, type FieldDef } from "@/components/entity-form";
 import { fdate, fdatetime, human, n, errMsg, opts } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { TallyIcon, tallyLabel, tallySentence, tallyTone, statementPath } from "@/components/statement-tally";
+
+/** PDF and picture statements are stored as a case document and read page by page; CSV and Excel are read at once. */
+const READ_AS_DOCUMENT = /\.(pdf|png|jpe?g|webp)$/i;
+
+async function sha256(file: File) {
+  const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Follows a PDF or scanned statement while it is read, then shows the balance check and how many rows reached the account. */
+function DocumentImportProgress({ caseId, documentId, onDone, onAnother }: { caseId: number; documentId: number; onDone: () => void; onAnother: () => void }) {
+  const inv = useInvalidate();
+  const q = useGetDocumentStatement(documentId, { query: { queryKey: getGetDocumentStatementQueryKey(documentId), refetchInterval: (query) => (!query.state.data || query.state.data.reading ? 4000 : false) } });
+  const d = q.data;
+  const finished = !!d && !d.reading;
+  useEffect(() => {
+    if (finished) inv(getListBankAccountsQueryKey(caseId), getListStatementsQueryKey(caseId), getListTransactionsQueryKey(caseId), getListDocumentsQueryKey(caseId), getGetCaseSummaryQueryKey(caseId), getGetDashboardSummaryQueryKey(), getGetFinancialOverviewQueryKey());
+  }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = d?.rows.filter((r) => !r.isRemoved && r.kind === "txn") ?? [];
+  const sent = live.filter((r) => r.transactionId != null).length;
+  const toCheck = live.filter((r) => r.needsReview && !r.isConfirmed).length;
+  const t = d?.tally;
+  return (
+    <div className="space-y-4 rise" data-testid="document-import-progress">
+      {!finished ? (
+        <Notice tone="brass" icon={<Loader2 className="h-4 w-4 shrink-0 mt-px animate-spin" />}>
+          <b>The statement was uploaded and is being read.</b> A PDF with selectable text takes a few seconds. Scanned pages are read by two AI readers and checked against the running balance, about a minute per page. You can close this window: reading continues, and the rows are added to this account when it finishes. The file is also kept under Documents.
+        </Notice>
+      ) : d.readError ? <Notice tone="danger">The statement could not be read: {d.readError}</Notice>
+        : !t ? <Notice tone="danger">No bank statement table was found in this file, so nothing was added to the account.</Notice> : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Tag tone={tallyTone(t.status)} data-testid="tag-import-tally"><TallyIcon status={t.status} />{tallyLabel(t.status)}</Tag>
+              <span className="text-sm">{tallySentence({ status: t.status, rowCount: t.rowCount, closingBalance: t.closingBalance, gaps: t.breaks.length })}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[["Rows read", t.rowCount], ["Added to this account", sent], ["Rows to check", toCheck]].map(([k, v]) => (
+                <div key={k as string} className="rounded border p-3"><div className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold">{k}</div><div className="num text-xl">{n(v as number)}</div></div>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded border p-3">Total credits<div className="num text-sm"><Money v={t.totalCredit} /></div></div>
+              <div className="rounded border p-3">Total debits<div className="num text-sm"><Money v={t.totalDebit} /></div></div>
+            </div>
+            {sent < live.length && <Notice tone="brass">{n(live.length - sent)} row(s) were not added, either because the same entry already exists in this account or because the row could not be used. Open the rows to see them.</Notice>}
+            {t.status !== "ties" && <Notice tone={t.status === "does_not_tie" ? "danger" : "brass"}>{t.status === "does_not_tie" ? "An entry may be missing or misread where the balance does not follow. Open the rows to see each place beside its page and correct it." : "Check the rows against the pages before relying on the totals."}</Notice>}
+          </>
+        )}
+      <div className="flex flex-wrap justify-end gap-2">
+        {finished && t && <Link href={statementPath(caseId, documentId)} className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-muted" data-testid="link-review-imported">Check the rows against the pages</Link>}
+        {finished && <Button variant="outline" onClick={onAnother}>Import another</Button>}
+        <Button onClick={onDone}>{finished ? "Done" : "Close"}</Button>
+      </div>
+    </div>
+  );
+}
 
 function readFile(file: File, asText: boolean): Promise<string> {
   return new Promise((res, rej) => {
@@ -36,12 +95,35 @@ function ImportDialog({ account, open, onOpenChange }: { account: BankAccount | 
   const [ob, setOb] = useState(""); const [cb, setCb] = useState("");
   const [result, setResult] = useState<StatementImportResult | null>(null);
   const ref = useRef<HTMLInputElement>(null);
-  const reset = () => { setFile(null); setOb(""); setCb(""); setResult(null); };
+  const reqUrl = useRequestUploadUrl(); const createDoc = useCreateDocument();
+  const [docId, setDocId] = useState<number | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const reset = () => { setFile(null); setOb(""); setCb(""); setResult(null); setDocId(null); };
+  const asDocument = !!file && READ_AS_DOCUMENT.test(file.name);
 
   const run = async () => {
     if (!file || !account) return;
+    if (asDocument) {
+      setUploading(true);
+      try {
+        const contentType = file.type || "application/octet-stream";
+        const hash = await sha256(file);
+        const { uploadURL, objectPath } = await reqUrl.mutateAsync({ data: { name: file.name, size: file.size, contentType } });
+        // Cookies go to this app's own server only: the storage service refuses an upload that carries them.
+        const put = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType }, credentials: "same-origin" });
+        if (!put.ok) throw new Error(`Upload failed (${put.status})`);
+        const doc = await createDoc.mutateAsync({ caseId, data: { name: file.name, category: "bank_statement", description: `Statement of ${account.bankName} ${account.maskedAccountNumber}`, objectPath, sha256: hash, sizeBytes: file.size, contentType, importToAccountId: account.id } });
+        inv(getListDocumentsQueryKey(caseId));
+        setDocId(doc.id);
+      } catch (e) {
+        toast({ title: "Import failed", description: errMsg(e), variant: "destructive" });
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
     const ext = file.name.toLowerCase().split(".").pop() ?? "";
-    const fileType: StatementImportInputFileType = ext === "csv" ? "csv" : ext === "pdf" ? "pdf" : "xlsx";
+    const fileType: StatementImportInputFileType = ext === "csv" ? "csv" : "xlsx";
     const content = await readFile(file, fileType === "csv");
     imp.mutate({ accountId: account.id, data: { fileName: file.name, fileType, content, declaredOpeningBalance: ob ? Number(ob) : null, declaredClosingBalance: cb ? Number(cb) : null } }, {
       onSuccess: (r) => { setResult(r); inv(getListBankAccountsQueryKey(caseId), getListStatementsQueryKey(caseId), getListTransactionsQueryKey(caseId), getGetCaseSummaryQueryKey(caseId), getGetDashboardSummaryQueryKey(), getGetFinancialOverviewQueryKey()); },
@@ -56,23 +138,29 @@ function ImportDialog({ account, open, onOpenChange }: { account: BankAccount | 
           <DialogTitle className="font-display font-medium text-xl">Import statement</DialogTitle>
           <DialogDescription>{account?.bankName} · <span className="num">{account?.maskedAccountNumber}</span></DialogDescription>
         </DialogHeader>
-        {!result ? (
+        {docId != null ? <DocumentImportProgress caseId={caseId} documentId={docId} onDone={() => { onOpenChange(false); reset(); }} onAnother={reset} /> : !result ? (
           <div className="space-y-4">
             <button type="button" onClick={() => ref.current?.click()} data-testid="button-pick-file"
               className={cn("w-full rounded-lg border-2 border-dashed p-6 text-center transition-colors", file ? "border-[hsl(var(--teal))] bg-accent/40" : "hover:bg-muted/60")}>
               <FileUp className="h-6 w-6 mx-auto text-[hsl(var(--teal))]" />
-              <div className="text-sm mt-2 font-medium">{file ? file.name : "Choose a CSV, Excel or PDF statement"}</div>
-              <div className="text-xs text-muted-foreground mt-1">{file ? `${n(file.size)} bytes` : ".csv, .xlsx, .xls, .pdf"}</div>
+              <div className="text-sm mt-2 font-medium">{file ? file.name : "Choose a CSV, Excel, PDF or scanned statement"}</div>
+              <div className="text-xs text-muted-foreground mt-1">{file ? `${n(file.size)} bytes` : ".csv, .xlsx, .xls, .pdf, or a photo / scan (.jpg, .png)"}</div>
             </button>
-            <input ref={ref} type="file" accept=".csv,.xlsx,.xls,.pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="input-file" />
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Declared opening balance" hint="Optional, from the statement header"><Input className="num text-right" type="number" step="any" value={ob} onChange={(e) => setOb(e.target.value)} data-testid="input-opening" /></Field>
-              <Field label="Declared closing balance" hint="Used for the balance check"><Input className="num text-right" type="number" step="any" value={cb} onChange={(e) => setCb(e.target.value)} data-testid="input-closing" /></Field>
-            </div>
-            <Notice>Expected CSV columns: <span className="num">Date, Value Date, Description/Narration, Ref No, Debit/Withdrawal, Credit/Deposit, Balance</span>. Scanned PDFs need OCR, which is not configured — they will be reported as unsupported.</Notice>
+            <input ref={ref} type="file" accept=".csv,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="input-file" />
+            {asDocument ? (
+              <Notice tone="teal">PDF and scanned statements are read page by page. Every row is checked against the running balance printed on the statement, and you are told plainly if anything is missing. The file is also kept under Documents, where each row can be checked beside its page.</Notice>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Declared opening balance" hint="Optional, from the statement header"><Input className="num text-right" type="number" step="any" value={ob} onChange={(e) => setOb(e.target.value)} data-testid="input-opening" /></Field>
+                  <Field label="Declared closing balance" hint="Used for the balance check"><Input className="num text-right" type="number" step="any" value={cb} onChange={(e) => setCb(e.target.value)} data-testid="input-closing" /></Field>
+                </div>
+                <Notice>Expected CSV columns: <span className="num">Date, Value Date, Description/Narration, Ref No, Debit/Withdrawal, Credit/Deposit, Balance</span>. PDF and scanned statements can be imported here too.</Notice>
+              </>
+            )}
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button onClick={run} disabled={!file || imp.isPending} data-testid="button-run-import">{imp.isPending ? <Loader2 className="animate-spin" /> : <Upload />}Import</Button>
+              <Button onClick={run} disabled={!file || imp.isPending || uploading} data-testid="button-run-import">{imp.isPending || uploading ? <Loader2 className="animate-spin" /> : <Upload />}{uploading ? "Uploading…" : "Import"}</Button>
             </div>
           </div>
         ) : (
@@ -82,7 +170,7 @@ function ImportDialog({ account, open, onOpenChange }: { account: BankAccount | 
               <span className="font-display text-lg">{result.status === "unsupported" ? "Format not supported" : human(result.status)}</span>
               <StatusBadge status={result.status} />
             </div>
-            {result.status === "unsupported" && <Notice tone="danger">This file could not be read as structured data. OCR for PDF statements is not configured on this server. Export the statement as CSV or Excel from net banking and import again.</Notice>}
+            {result.status === "unsupported" && <Notice tone="danger">This file could not be read as a table of transactions. Check that it is a bank statement with date, debit, credit and balance columns.</Notice>}
             <div className="grid grid-cols-3 gap-2">
               {[["Rows read", result.rowsRead], ["Imported", result.imported], ["Duplicates skipped", result.duplicatesSkipped]].map(([k, v]) => (
                 <div key={k as string} className="rounded border p-3"><div className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold">{k}</div><div className="num text-xl">{n(v as number)}</div></div>

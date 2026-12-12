@@ -1,13 +1,7 @@
 import express, { type Express } from "express";
 import cors from "cors";
+import helmet from "helmet";
 import pinoHttp from "pino-http";
-import { clerkMiddleware } from "@clerk/express";
-import { publishableKeyFromHost } from "@clerk/shared/keys";
-import {
-  CLERK_PROXY_PATH,
-  clerkProxyMiddleware,
-  getClerkProxyHost,
-} from "./middlewares/clerkProxyMiddleware";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
@@ -33,21 +27,14 @@ app.use(
   }),
 );
 
-app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
-
-app.use(cors({ credentials: true, origin: true }));
+// Security headers on every API response (no sniffing, no framing, HSTS, strict referrer).
+app.use(helmet({ crossOriginResourcePolicy: { policy: "same-site" } }));
+app.disable("x-powered-by");
+// The web app calls the API from its own origin, so other websites get no CORS access to it.
+app.use(cors({ origin: false }));
 // Statement imports send xlsx/pdf content as base64 in JSON, so allow larger bodies.
 app.use(express.json({ limit: "30mb" }));
 app.use(express.urlencoded({ extended: true }));
-
-app.use(
-  clerkMiddleware((req) => ({
-    publishableKey: publishableKeyFromHost(
-      getClerkProxyHost(req) ?? "",
-      process.env.CLERK_PUBLISHABLE_KEY,
-    ),
-  })),
-);
 
 app.use("/api", router);
 

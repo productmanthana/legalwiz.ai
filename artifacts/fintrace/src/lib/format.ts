@@ -42,12 +42,78 @@ export function human(v: string | null | undefined): string {
 }
 
 export const CASE_TYPES: Record<string, string> = {
-  lokayukta_da: "Karnataka Lokayukta DA Investigation",
+  civil_suit: "Civil Suit",
+  criminal_matter: "Criminal / Bail / Trial",
+  writ_petition: "Writ Petition (HC / SC)",
+  family_matrimonial: "Family / Matrimonial",
+  commercial_corporate: "Commercial / NCLT / Arbitration",
+  property_revenue: "Property & Revenue",
+  consumer_arbitration: "Consumer & Tribunal",
+  labour_service: "Labour & Service",
+  lokayukta_da: "Lokayukta DA Investigation",
   income_tax_scrutiny: "Income Tax Scrutiny",
   income_tax_assessment: "Income Tax Assessment",
   other_financial: "Other Financial Investigation",
-  custom: "Custom Investigation",
+  custom: "General / Other Matter",
 };
+
+export const CASE_TYPE_SHORT: Record<string, string> = {
+  civil_suit: "Civil",
+  criminal_matter: "Criminal",
+  writ_petition: "Writ",
+  family_matrimonial: "Family",
+  commercial_corporate: "Commercial",
+  property_revenue: "Property",
+  consumer_arbitration: "Consumer",
+  labour_service: "Service",
+  lokayukta_da: "Lokayukta DA",
+  income_tax_scrutiny: "Income Tax",
+  income_tax_assessment: "IT Assessment",
+  other_financial: "Financial",
+  custom: "Other",
+};
+
+export const FINANCIAL_CASE_TYPES = new Set([
+  "lokayukta_da",
+  "income_tax_scrutiny",
+  "income_tax_assessment",
+  "other_financial",
+]);
+
+export function isFinancialCaseType(caseType: string | null | undefined): boolean {
+  return !!caseType && FINANCIAL_CASE_TYPES.has(caseType);
+}
+
+export function caseTypeTone(caseType: string | null | undefined): "navy" | "teal" | "brass" | "danger" | "muted" {
+  switch (caseType) {
+    case "lokayukta_da":
+    case "other_financial":
+      return "brass";
+    case "income_tax_scrutiny":
+    case "income_tax_assessment":
+      return "teal";
+    case "criminal_matter":
+      return "danger";
+    case "civil_suit":
+    case "writ_petition":
+    case "commercial_corporate":
+      return "navy";
+    default:
+      return "muted";
+  }
+}
+
+/** Greeting name that preserves honourifics like "Adv." or "Dr." ("Adv. Meera Rao" → "Adv. Meera"). */
+export function greetingName(displayName: string | null | undefined): string {
+  if (!displayName) return "";
+  const cleaned = displayName.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (!parts.length) return "";
+  if (/^(adv\.?|dr\.?|mr\.?|ms\.?|mrs\.?|sr\.?|shri|smt\.?)$/i.test(parts[0]!) && parts.length > 1) {
+    return `${parts[0]} ${parts[1]}`;
+  }
+  return parts[0]!;
+}
 
 export const CASE_STATUSES = ["open", "under_preparation", "submitted", "under_review", "closed"];
 

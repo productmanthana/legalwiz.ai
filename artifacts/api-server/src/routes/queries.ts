@@ -101,7 +101,7 @@ router.get("/queries/:queryId", async (req, res): Promise<void> => {
     db.select().from(queryResponsesTable).where(eq(queryResponsesTable.queryId, q.id)).orderBy(asc(queryResponsesTable.version)),
     db.select().from(assessmentsTable).where(eq(assessmentsTable.queryId, q.id)).orderBy(asc(assessmentsTable.createdAt)),
     db.select().from(investigationQueriesTable).where(eq(investigationQueriesTable.parentQueryId, q.id)).orderBy(asc(investigationQueriesTable.id)),
-    q.relatedTransactionIds.length ? db.select().from(transactionsTable).where(inArray(transactionsTable.id, q.relatedTransactionIds)) : Promise.resolve([]),
+    q.relatedTransactionIds.length ? db.select().from(transactionsTable).where(inArray(transactionsTable.id, q.relatedTransactionIds)) : Promise.resolve([] as (typeof transactionsTable.$inferSelect)[]),
     db
       .select()
       .from(auditLogsTable)
@@ -280,8 +280,8 @@ router.post("/queries/:queryId/draft-response", async (req, res): Promise<void> 
     return;
   }
   const [txns, assets, docs, links] = await Promise.all([
-    q.relatedTransactionIds.length ? db.select().from(transactionsTable).where(inArray(transactionsTable.id, q.relatedTransactionIds)) : Promise.resolve([]),
-    q.relatedAssetIds.length ? db.select().from(assetsTable).where(inArray(assetsTable.id, q.relatedAssetIds)) : Promise.resolve([]),
+    q.relatedTransactionIds.length ? db.select().from(transactionsTable).where(inArray(transactionsTable.id, q.relatedTransactionIds)) : Promise.resolve([] as (typeof transactionsTable.$inferSelect)[]),
+    q.relatedAssetIds.length ? db.select().from(assetsTable).where(inArray(assetsTable.id, q.relatedAssetIds)) : Promise.resolve([] as (typeof assetsTable.$inferSelect)[]),
     db.select().from(documentsTable).where(and(eq(documentsTable.caseId, q.caseId), eq(documentsTable.isArchived, false))),
     db
       .select({ ref: legalReferencesTable, note: caseLegalLinksTable.relevanceNote })
@@ -301,6 +301,7 @@ router.post("/queries/:queryId/draft-response", async (req, res): Promise<void> 
     const out = await completeJson<{ body?: string; citations?: string[]; gaps?: string[] }>(
       `${GUARDRAILS}
 You draft a factual response to an investigation query for review by the advocate or CA. The draft will be edited and must be approved by a person before submission.
+Write it in the standard Indian form used for replies to a notice: numbered paragraphs (1., 2., 3.) each making one point in date order, no bullet lists, sub-points as (a), (b), (c); open with one line stating the query and the notice it arises from; where a relief or clarification is sought end with a short "Prayer"; then "Place:", "Date:", "Yours faithfully," and the name and designation of the person signing.
 Write in formal, neutral English addressed to the investigating officer. Refer to transactions by date and amount (Rs. with Indian grouping) and to documents by name. Do not argue the law beyond the verified legal references provided; if none are provided, do not cite any law.
 Where records are insufficient, write "[To be confirmed: ...]" placeholders rather than inventing facts.
 Return JSON: {"body": string, "citations": string[] (only titles/citations of the verified legal references you used), "gaps": string[] (information or documents still needed)}.`,

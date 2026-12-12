@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { CaseLayout, access, useCaseId } from "@/components/case-layout";
 import { LoadingRows, ErrorState, EmptyState, Panel, useInvalidate, Notice, nativeSelect, Field, ConfirmButton, VerificationBadge } from "@/components/common";
 import { LegalCard } from "@/components/legal-card";
+import { CaseWatchPanel } from "@/components/case-watch";
 import { errMsg } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -33,10 +34,11 @@ function Body({ c }: { c: Case }) {
         {a.canEdit && <Button onClick={() => setOpen(true)} data-testid="button-link-reference"><Plus />Link reference</Button>}
       </div>
       <Notice tone="brass">Unverified references are research leads, not legal authority. Confirm against the official reporter before citing.</Notice>
+      <CaseWatchPanel caseId={caseId} canEdit={a.canEdit} />
       {links.isLoading ? <LoadingRows /> : links.isError ? <ErrorState error={links.error} onRetry={() => links.refetch()} /> : !links.data?.length ? (
         <Panel><EmptyState icon={<Scale className="h-6 w-6" />} title="No references linked" body="Link judgments, statutes and circulars relevant to the questions in this case." /></Panel>
       ) : (
-        <div className="grid lg:grid-cols-2 gap-4 stagger">{links.data.map((l) => (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 stagger">{links.data.map((l) => (
           <LegalCard key={l.id} r={l.reference}
             actions={a.canEdit && <ConfirmButton title="Unlink reference?" description="The reference stays in the library." confirmLabel="Unlink" onConfirm={() => del.mutate({ linkId: l.id }, { onSuccess: () => inv(getListCaseLegalLinksQueryKey(caseId)), onError: fail })} trigger={<Button size="icon" variant="ghost" className="h-7 w-7" data-testid={`button-unlink-${l.id}`}><Unlink /></Button>} />}
             footer={(l.relevanceNote || l.queryId) && <div className="mt-2 rounded bg-accent/40 px-2.5 py-1.5 text-xs"><b>Relevance:</b> {l.relevanceNote ?? "—"}{l.queryId && <> · <Link href={`/cases/${caseId}/queries/${l.queryId}`} className="underline">Query {queries.data?.find((x) => x.id === l.queryId)?.questionNumber ?? l.queryId}</Link></>}</div>} />

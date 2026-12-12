@@ -32,7 +32,7 @@ export function QueryFormDialog({ caseId, open, onOpenChange, parentQueryId, onC
       <DialogContent className="sm:max-w-3xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader><DialogTitle className="font-display font-medium text-xl">{parentQueryId ? "Raise follow-up question" : "New investigation query"}</DialogTitle>
           <DialogDescription>Queries are numbered automatically unless you give a number. Linked transactions are shown to the responding party.</DialogDescription></DialogHeader>
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Subject *" className="sm:col-span-2"><Input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} data-testid="input-query-subject" /></Field>
           <Field label="Question *" className="sm:col-span-2"><Textarea rows={4} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} data-testid="input-query-description" /></Field>
           <Field label="Topic"><select className={nativeSelect} value={f.topic} onChange={(e) => setF({ ...f, topic: e.target.value })} data-testid="select-query-topic">{QUERY_TOPICS.map((t) => <option key={t} value={t}>{human(t)}</option>)}</select></Field>
