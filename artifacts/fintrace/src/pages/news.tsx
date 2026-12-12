@@ -10,6 +10,7 @@ import { NewsLayout, useNewsMe, useNewsTitle } from "@/components/news/news-layo
 import { StoryContent, type NewsBrief } from "@/components/news/story-views";
 import { LeadStoryDetail } from "@/components/news/lead-story-detail";
 import { courtPhoto } from "@/components/news/court-photos";
+import { CompactStoryAudio } from "@/components/news/story-audio";
 import { Empty, newsDate, newsFetch, newsPhoto, photoAlt, SectionTitle, StoryCard, TextStory, ThumbStory, type NewsCard, type NewsStory } from "@/components/news/news-cards";
 
 type HomeData = {
@@ -144,6 +145,7 @@ export function NewsHomePage() {
                   {lead.outcome && <Badge variant="secondary">{lead.outcome}</Badge>}
                   <Link href={`/news/${lead.slug}`} className="flex items-center gap-2 font-medium sm:ml-auto">Read the story <ArrowRight className="size-4" /></Link>
                 </div>
+                {lead.hasAudio && <CompactStoryAudio slug={lead.slug} className="mt-5 max-w-xl text-white" />}
               </div>
             </article>
           ) : (

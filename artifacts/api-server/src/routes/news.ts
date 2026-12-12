@@ -10,20 +10,25 @@ export const newsPublicRouter: IRouter = Router();
 /** Super admin only: hide / pin stories and run the news desk. */
 export const newsAdminRouter: IRouter = Router();
 
-type Card = Omit<NewsStoryRow, "body" | "tid" | "createdAt" | "brief"> & { readMinutes: number };
+type Card = Omit<NewsStoryRow, "body" | "tid" | "createdAt" | "brief"> & { readMinutes: number; hasAudio?: boolean };
 type Full = NewsStoryRow & { readMinutes: number; hasAudio: boolean };
 
 const minutes = (body: string) => Math.max(2, Math.round(body.split(/\s+/).length / 200));
-const card = (s: NewsStoryRow): Card => {
+const toCard = (s: NewsStoryRow, withAudio?: Set<number>): Card => {
   const { body, tid: _tid, createdAt: _c, brief: _b, ...rest } = s;
-  return { ...rest, readMinutes: minutes(body) };
+  return { ...rest, readMinutes: minutes(body), ...(withAudio ? { hasAudio: withAudio.has(s.id) } : {}) };
 };
 const order = [desc(newsStoriesTable.pinned), desc(newsStoriesTable.judgmentDate), desc(newsStoriesTable.publishedAt)];
 const visible = eq(newsStoriesTable.hidden, false);
 
 /** Everything the news home page needs in one call. */
 newsPublicRouter.get("/news/home", async (_req, res): Promise<void> => {
-  const rows = await db.select().from(newsStoriesTable).where(visible).orderBy(...order).limit(400);
+  const [rows, audioRows] = await Promise.all([
+    db.select().from(newsStoriesTable).where(visible).orderBy(...order).limit(400),
+    db.select({ id: newsAudioTable.storyId }).from(newsAudioTable),
+  ]);
+  const withAudio = new Set(audioRows.map((a) => a.id));
+  const card = (s: NewsStoryRow) => toCard(s, withAudio);
   const sc = rows.filter((r) => r.courtType === "sc");
   const lead = sc.find((r) => r.pinned) ?? rows.find((r) => r.pinned) ?? sc[0] ?? rows[0] ?? null;
   const byCourt: Record<string, Card[]> = {};
@@ -63,7 +68,7 @@ newsPublicRouter.get("/news/list", async (req, res): Promise<void> => {
     db.select({ n: count() }).from(newsStoriesTable).where(where),
   ]);
   const c = court && court !== "high-courts" ? courtByKey(court) : null;
-  res.json({ stories: rows.map(card), total: Number(n?.n ?? 0), page, pageSize: 24, courtName: c?.name ?? (court === "high-courts" ? "High Courts" : null) });
+  res.json({ stories: rows.map((s) => toCard(s)), total: Number(n?.n ?? 0), page, pageSize: 24, courtName: c?.name ?? (court === "high-courts" ? "High Courts" : null) });
 });
 
 /** Law Firms: firms and advocates who appeared in the judgments we report, each with their cases. */
@@ -132,7 +137,7 @@ newsPublicRouter.get("/news/stories/:slug", async (req, res): Promise<void> => {
     .orderBy(...order).limit(5);
   const [a] = await db.select({ id: newsAudioTable.storyId }).from(newsAudioTable).where(eq(newsAudioTable.storyId, s.id));
   const full: Full = { ...s, readMinutes: minutes(s.body), hasAudio: !!a };
-  res.json({ story: full, related: related.filter((r) => r.id !== s.id).slice(0, 4).map(card) });
+  res.json({ story: full, related: related.filter((r) => r.id !== s.id).slice(0, 4).map((s) => toCard(s)) });
 });
 
 /* ------------------------------------------------------------------ sharing */
@@ -191,7 +196,7 @@ function requireSuperAdmin(req: Request, res: Response): boolean {
 newsAdminRouter.get("/admin/news", async (req, res): Promise<void> => {
   if (!requireSuperAdmin(req, res)) return;
   const rows = await db.select().from(newsStoriesTable).orderBy(desc(newsStoriesTable.publishedAt)).limit(300);
-  res.json({ stories: rows.map(card) });
+  res.json({ stories: rows.map((s) => toCard(s)) });
 });
 
 newsAdminRouter.patch("/admin/news/:id", async (req, res): Promise<void> => {
@@ -210,7 +215,7 @@ newsAdminRouter.patch("/admin/news/:id", async (req, res): Promise<void> => {
     return;
   }
   await audit(req, { action: "news.story_updated", entityType: "news_story", entityId: s.id, summary: `${set.hidden !== undefined ? (set.hidden ? "Hid" : "Showed") : set.pinned ? "Pinned" : "Unpinned"} news story: ${s.headline}` });
-  res.json(card(s));
+  res.json(toCard(s));
 });
 
 newsAdminRouter.post("/admin/news/run", async (req, res): Promise<void> => {

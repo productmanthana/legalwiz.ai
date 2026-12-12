@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Badge } from "@workspace/vakilgenius-news/components/ui/badge";
 import { Button } from "@workspace/vakilgenius-news/components/ui/button";
 import { cn } from "@workspace/vakilgenius-news/lib/utils";
+import { CompactStoryAudio } from "@/components/news/story-audio";
 
 export type NewsCard = {
   id: number;
@@ -24,6 +25,7 @@ export type NewsCard = {
   pinned: boolean;
   publishedAt: string;
   readMinutes: number;
+  hasAudio?: boolean;
 };
 export type NewsStory = NewsCard & { body: string; tid: string };
 
@@ -115,6 +117,7 @@ export function ThumbStory({ s, kicker }: { s: NewsCard; kicker?: string }) {
         <span>{newsDate(s)}</span>
         {s.outcome && <span className="rounded bg-secondary px-1.5 py-0.5 font-medium text-secondary-foreground">{s.outcome}</span>}
       </p>
+      {s.hasAudio && <CompactStoryAudio slug={s.slug} className="text-primary" />}
     </article>
   );
 }
