@@ -5,8 +5,8 @@ import { logger } from "./logger";
 
 /**
  * "Listen" for each news story: the AI writes a NotebookLM-style, unscripted-sounding chat between two
- * co-hosts (no names, no brand), and each turn is spoken in an Indian English voice — a woman's and a man's —
- * with its own tone direction.
+ * co-hosts (no names, no brand) in very simple Indian English, and each turn is spoken by a native Indian voice
+ * (Sarvam AI Bulbul, a woman's and a man's) — or, without SARVAM_API_KEY, an OpenAI voice told to use an Indian accent.
  * The turns are joined into one MP3 and stored with the story. Only the stored report is used,
  * so no judgment is fetched again.
  */
@@ -14,6 +14,8 @@ import { logger } from "./logger";
 type Turn = { speaker: "female" | "male"; text: string };
 type ScriptTurn = Turn & { tone: string };
 
+/** Native Indian voices (Sarvam AI Bulbul) when SARVAM_API_KEY is set; otherwise OpenAI voices told to use an Indian accent. */
+const SARVAM_VOICES = { female: "priya", male: "rahul" } as const;
 const VOICES = { female: "coral", male: "ash" } as const;
 const TTS_MODEL = "gpt-4o-mini-tts";
 /** Direction for the voice: two friends chatting, not a newsreader. The turn's own tone is added per line. */
@@ -32,7 +34,7 @@ They talk the way educated Indians actually speak English in conversation — In
 How it must sound:
 - Jump straight in with a hook ("Okay, so this one is actually really interesting…"). NO welcome, NO show name, NO app or website name, NO host names, NO "listeners", NO sign-off promo. End with a natural closing thought, not an announcement.
 - Real conversation: short back-and-forth turns, reactions ("Right.", "Wait, really?", "Exactly — and that's the key bit."), finishing each other's points, rephrasing ("So basically…"), the odd "you know", "I mean", "hmm", a light moment of humour or surprise. Vary turn length — some just a few words, some a few sentences.
-- Plain, everyday words; explain any legal term the moment it comes up, with an analogy where it helps.
+- VERY SIMPLE English that an ordinary Indian with school-level English easily follows: short sentences (mostly under 15 words), common everyday words only, no fancy vocabulary, no long legal phrases. If a legal word must be used, say what it means right away in simple words, with an everyday Indian example.
 - Cover: the story behind the case, what the court decided and why, the law or section involved, and why it matters to ordinary people in a similar spot (cautiously, no legal advice). Speak about the court respectfully.
 - Use ONLY the facts in the report. No lists, headings, stage directions or sound effects in the text.
 - 16 to 24 turns, alternating, 420 to 520 words total (about three minutes).
@@ -64,7 +66,23 @@ function stripId3(b: Buffer): Buffer {
   return b;
 }
 
+async function speakSarvam(turn: ScriptTurn, key: string): Promise<Buffer> {
+  const r = await fetch("https://api.sarvam.ai/text-to-speech", {
+    method: "POST",
+    headers: { "api-subscription-key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: turn.text.slice(0, 2500), language_code: "en-IN", model: "bulbul:v3", speaker: SARVAM_VOICES[turn.speaker],
+      pace: 1.0, speech_sample_rate: 24000, output_audio_codec: "mp3", enable_preprocessing: true,
+    }),
+  });
+  if (!r.ok) throw new Error(`Indian voice service returned ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  const out = (await r.json()) as { audios?: string[] };
+  return Buffer.concat((out.audios ?? []).map((a) => stripId3(Buffer.from(a, "base64"))));
+}
+
 async function speak(turn: ScriptTurn): Promise<Buffer> {
+  const sarvamKey = process.env.SARVAM_API_KEY;
+  if (sarvamKey) return speakSarvam(turn, sarvamKey);
   const { openai } = await import("@workspace/integrations-openai-ai-server");
   const r = await openai.audio.speech.create({ model: TTS_MODEL, voice: VOICES[turn.speaker], input: turn.text, instructions: voiceStyle(turn.tone), response_format: "mp3" });
   return stripId3(Buffer.from(await r.arrayBuffer()));
