@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, count, desc, eq, ilike, isNotNull, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, isNotNull, or, type SQL } from "drizzle-orm";
 import { db, newsAudioTable, newsStoriesTable, type NewsStoryRow } from "@workspace/db";
 import { currentUser, intParam, isSuperAdmin } from "../lib/access";
 import { audit } from "../lib/audit";
@@ -18,6 +18,12 @@ const toCard = (s: NewsStoryRow, withAudio?: Set<number>): Card => {
   const { body, tid: _tid, createdAt: _c, brief: _b, ...rest } = s;
   return { ...rest, readMinutes: minutes(body), ...(withAudio ? { hasAudio: withAudio.has(s.id) } : {}) };
 };
+/** Ids (among these stories) that have a recorded audio chat. */
+async function audioSet(rows: NewsStoryRow[]): Promise<Set<number>> {
+  if (!rows.length) return new Set();
+  const a = await db.select({ id: newsAudioTable.storyId }).from(newsAudioTable).where(inArray(newsAudioTable.storyId, rows.map((r) => r.id)));
+  return new Set(a.map((x) => x.id));
+}
 const order = [desc(newsStoriesTable.pinned), desc(newsStoriesTable.judgmentDate), desc(newsStoriesTable.publishedAt)];
 const visible = eq(newsStoriesTable.hidden, false);
 
@@ -68,7 +74,8 @@ newsPublicRouter.get("/news/list", async (req, res): Promise<void> => {
     db.select({ n: count() }).from(newsStoriesTable).where(where),
   ]);
   const c = court && court !== "high-courts" ? courtByKey(court) : null;
-  res.json({ stories: rows.map((s) => toCard(s)), total: Number(n?.n ?? 0), page, pageSize: 24, courtName: c?.name ?? (court === "high-courts" ? "High Courts" : null) });
+  const withAudio = await audioSet(rows);
+  res.json({ stories: rows.map((s) => toCard(s, withAudio)), total: Number(n?.n ?? 0), page, pageSize: 24, courtName: c?.name ?? (court === "high-courts" ? "High Courts" : null) });
 });
 
 /** Law Firms: firms and advocates who appeared in the judgments we report, each with their cases. */
@@ -135,9 +142,9 @@ newsPublicRouter.get("/news/stories/:slug", async (req, res): Promise<void> => {
   const related = await db.select().from(newsStoriesTable)
     .where(and(visible, or(eq(newsStoriesTable.courtKey, s.courtKey), eq(newsStoriesTable.topic, s.topic))))
     .orderBy(...order).limit(5);
-  const [a] = await db.select({ id: newsAudioTable.storyId }).from(newsAudioTable).where(eq(newsAudioTable.storyId, s.id));
-  const full: Full = { ...s, readMinutes: minutes(s.body), hasAudio: !!a };
-  res.json({ story: full, related: related.filter((r) => r.id !== s.id).slice(0, 4).map((s) => toCard(s)) });
+  const withAudio = await audioSet([s, ...related]);
+  const full: Full = { ...s, readMinutes: minutes(s.body), hasAudio: withAudio.has(s.id) };
+  res.json({ story: full, related: related.filter((r) => r.id !== s.id).slice(0, 4).map((r) => toCard(r, withAudio)) });
 });
 
 /* ------------------------------------------------------------------ sharing */

@@ -79,6 +79,7 @@ export function StoryCard({ s, large = false }: { s: NewsCard; large?: boolean }
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{s.standfirst}</p>
       <Meta s={s} />
       <p className="mt-4 text-xs text-muted-foreground">{newsDate(s)} <span className="mx-2">·</span> {s.readMinutes} min read</p>
+      {s.hasAudio && <CompactStoryAudio slug={s.slug} className="text-primary" />}
     </article>
   );
 }
@@ -93,6 +94,7 @@ export function TextStory({ s, kicker, size = "md" }: { s: NewsCard; kicker?: st
       {size === "md" && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{s.standfirst}</p>}
       <Meta s={s} />
       <p className="mt-3 text-xs text-muted-foreground">{newsDate(s)}{size === "md" && ` · ${s.readMinutes} min read`}</p>
+      {s.hasAudio && <CompactStoryAudio slug={s.slug} className="text-primary" />}
     </article>
   );
 }
