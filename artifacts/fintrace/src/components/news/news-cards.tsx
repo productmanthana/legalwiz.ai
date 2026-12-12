@@ -126,7 +126,7 @@ export function ThumbStory({ s, kicker }: { s: NewsCard; kicker?: string }) {
 
 export function SectionTitle({ title, kicker, href, id }: { title: string; kicker: string; href?: string; id?: string }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-3 border-t border-foreground pt-5">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-t border-foreground pt-4">
       <div>
         <p className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">{kicker}</p>
         <h2 id={id} className="font-serif text-3xl leading-tight tracking-tight md:text-4xl">{title}</h2>

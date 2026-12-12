@@ -79,15 +79,15 @@ export function NewsLawFirmsPage() {
 
   return (
     <NewsLayout>
-      <div className="py-8 md:py-12">
+      <div className="pb-10 pt-4 md:pt-6">
         <div className="flex items-center gap-3"><span className="h-px w-8 bg-primary" /><p className="text-xs font-semibold uppercase tracking-widest text-primary">Law Firms</p></div>
-        <h1 className="mt-4 font-serif text-4xl font-medium leading-tight tracking-tight md:text-5xl">Law firms &amp; counsel in the courts</h1>
-        <p className="mt-4 max-w-3xl leading-relaxed text-muted-foreground">
+        <h1 className="mt-3 font-serif text-4xl font-medium leading-tight tracking-tight md:text-5xl">Law firms &amp; counsel in the courts</h1>
+        <p className="mt-3 max-w-3xl leading-relaxed text-muted-foreground">
           The law firms and advocates who appeared in the judgments we report, taken from each judgment's own appearance lines.
           Open any case to read the full report.
         </p>
 
-        <div className="mt-8 flex flex-col gap-4 border-y py-4 md:flex-row md:items-center md:justify-between">
+        <div className="mt-6 flex flex-col gap-4 border-y py-3 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter counsel">
             {FILTERS.map((f) => (
               <Button key={f.id} size="sm" variant={filter === f.id ? "default" : "outline"} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} data-testid={`filter-${f.id}`}>{f.label}</Button>

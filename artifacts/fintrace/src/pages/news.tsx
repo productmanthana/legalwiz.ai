@@ -102,7 +102,7 @@ export function NewsHomePage() {
 
   return (
     <NewsLayout>
-      <div className="flex items-center justify-between gap-4 py-6">
+      <div className="flex items-center justify-between gap-4 py-4">
         <div className="flex items-center gap-3"><span className="h-px w-8 bg-primary" /><p className="text-xs font-semibold uppercase tracking-widest text-primary">The legal brief</p></div>
         <p className="hidden text-xs text-muted-foreground sm:block">The judgments shaping India.</p>
       </div>
@@ -279,7 +279,7 @@ export function NewsListPage({ mode }: { mode: "court" | "topic" | "search" }) {
 
   return (
     <NewsLayout>
-      <div className="py-8">
+      <div className="pb-8 pt-4">
         <SectionTitle kicker={mode === "search" ? `${r.data?.total ?? 0} matching reports` : mode === "topic" ? "Topic" : "Court"} title={title} />
         <NewsFilters
           value={value}
@@ -343,11 +343,10 @@ export function NewsStoryPage() {
 
   return (
     <NewsLayout>
-      <article className="mx-auto max-w-3xl py-8 md:py-12">
-        <Button variant="ghost" size="sm" className="-ml-3 mb-4" onClick={() => (history.length > 1 ? history.back() : location.assign(import.meta.env.BASE_URL))} data-testid="button-story-back"><ArrowLeft /> Back</Button>
-        <br />
+      <article className="mx-auto max-w-3xl pb-10 pt-4 md:pt-6">
+        <Button variant="ghost" size="sm" className="-ml-3 mb-3" onClick={() => (history.length > 1 ? history.back() : location.assign(import.meta.env.BASE_URL))} data-testid="button-story-back"><ArrowLeft /> Back</Button>
         <Link href={`/news/court/${s.courtKey}`} className="text-xs font-semibold uppercase tracking-wider text-primary hover:underline">{s.court}</Link>
-        <h1 className="mt-4 font-serif text-3xl font-medium leading-tight tracking-tight md:text-5xl" data-testid="text-story-headline">{s.headline}</h1>
+        <h1 className="mt-3 font-serif text-3xl font-medium leading-tight tracking-tight md:text-5xl" data-testid="text-story-headline">{s.headline}</h1>
         <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{s.standfirst}</p>
         <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span>{newsDate(s)}</span><span>·</span><span>{s.readMinutes} min read</span>

@@ -95,7 +95,7 @@ export function NewsLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <header className="px-4 sm:px-5 md:px-12">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 py-5 md:py-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 py-3 md:py-4">
           <Link href="/" aria-label="Janata Kanoon News home" data-testid="link-news-home"><Wordmark /></Link>
           <div className="flex items-center gap-1 sm:gap-2 md:gap-4">
             <nav aria-label="Janata Kanoon" className="hidden items-center gap-1 xl:flex">
@@ -119,7 +119,7 @@ export function NewsLayout({ children }: { children: ReactNode }) {
         <nav aria-label="Janata Kanoon" className="mx-auto -mt-2 mb-3 flex max-w-7xl gap-5 overflow-x-auto text-sm xl:hidden">
           {SITE_LINKS.map((l) => <Link key={l.href} href={l.href} className="shrink-0 text-muted-foreground hover:text-primary">{l.label}</Link>)}
         </nav>
-        <nav aria-label="News sections" className="mx-auto flex max-w-7xl gap-6 overflow-x-auto border-y py-4 text-sm font-medium lg:justify-center xl:gap-8">
+        <nav aria-label="News sections" className="mx-auto flex max-w-7xl gap-6 overflow-x-auto border-y py-3 text-sm font-medium lg:justify-center xl:gap-8">
           {NEWS_NAV.map((n) => (
             <Link key={n.href} href={n.href} className={cn("shrink-0 hover:text-primary", active(n.href) ? "text-primary" : "text-muted-foreground")}>{n.label}</Link>
           ))}
