@@ -21,7 +21,6 @@ type HomeData = {
 };
 type ListData = { stories: NewsCard[]; total: number; page: number; pageSize: number; courtName: string | null };
 
-const STATE_KEY = "vg-news-court";
 
 function Loading() {
   return (
@@ -70,8 +69,7 @@ function DeskButton() {
 export function NewsHomePage() {
   useNewsTitle("vakilgenius News — Supreme Court and High Court judgments, clearly reported", "Free reports on the latest judgments of the Supreme Court and all High Courts of India, written from the judgments themselves.");
   const q = useQuery({ queryKey: ["news-home"], queryFn: () => newsFetch<HomeData>("/news/home") });
-  const [court, setCourt] = useState<string>(() => (typeof localStorage !== "undefined" && localStorage.getItem(STATE_KEY)) || "all");
-  useEffect(() => { try { localStorage.setItem(STATE_KEY, court); } catch { /* private mode */ } }, [court]);
+  const [court, setCourt] = useState<string>("all");
 
   if (q.isLoading) return <NewsLayout><Loading /></NewsLayout>;
   if (q.isError || !q.data) return <NewsLayout><ErrorBox message={(q.error as Error)?.message ?? ""} retry={() => q.refetch()} /></NewsLayout>;
@@ -81,6 +79,15 @@ export function NewsHomePage() {
   const courts = [all, ...d.highCourts];
   const selected = courts.find((c) => c.key === court) ?? all;
   const hc = d.byCourt[selected.key] ?? [];
+  const lead = d.lead;
+  // One story per High Court, and no photo repeated, so the list never shows the same court twice.
+  const across: NewsCard[] = [];
+  for (const s of d.latest) {
+    if (across.length >= 6) break;
+    if (s.courtType !== "hc" || s.id === lead?.id) continue;
+    if (across.some((a) => a.courtKey === s.courtKey || a.imageKey === s.imageKey)) continue;
+    across.push(s);
+  }
   const choose = (key: string) => {
     setCourt(key);
     document.getElementById("high-courts")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -114,7 +121,37 @@ export function NewsHomePage() {
         </aside>
 
         <div className="min-w-0">
-          <section id="high-courts" className="scroll-mt-6" aria-labelledby="selected-court-title">
+          <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          {lead ? (
+            <article className="relative isolate flex min-h-[26rem] items-end overflow-hidden bg-sidebar text-sidebar-foreground md:min-h-[36rem]">
+              <img className="absolute inset-0 -z-20 h-full w-full object-cover" src={newsPhoto(lead.courtType === "sc" ? "supreme-court" : lead.imageKey)} alt={photoAlt(lead.courtType === "sc" ? "supreme-court" : lead.imageKey)} fetchPriority="high" />
+              <div className="absolute inset-0 -z-10 bg-gradient-to-t from-sidebar via-sidebar/70 to-transparent" />
+              <div className="w-full p-5 pt-24 md:p-10 md:pt-32">
+                <div className="mb-5 flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-widest"><Badge>Lead story</Badge><span>{lead.court}</span></div>
+                <h1 className="max-w-3xl font-serif text-3xl font-medium leading-tight tracking-tight text-white md:text-5xl">
+                  <Link href={`/news/${lead.slug}`} data-testid="link-lead-story">{lead.headline}</Link>
+                </h1>
+                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-sidebar-foreground/85 md:text-base">{lead.standfirst}</p>
+                <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 text-xs">
+                  <span>{newsDate(lead)}</span><span className="h-3 border-l border-sidebar-foreground/40" /><span>{lead.readMinutes} min read</span>
+                  {lead.law && <span className="font-mono">{lead.law}</span>}
+                  {lead.outcome && <Badge variant="secondary">{lead.outcome}</Badge>}
+                  <Link href={`/news/${lead.slug}`} className="flex items-center gap-2 font-medium sm:ml-auto">Read the story <ArrowRight className="size-4" /></Link>
+                </div>
+              </div>
+            </article>
+          ) : (
+            <Empty title="The first reports are on their way" text="Our news desk writes reports from the latest Supreme Court and High Court judgments every few hours. Please check back soon." />
+          )}
+          {across.length > 0 && (
+            <aside aria-labelledby="across-courts-title" className="min-w-0 border-t pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+              <h2 id="across-courts-title" className="mb-5 font-serif text-2xl leading-tight">Across the courts</h2>
+              <div className="grid grid-cols-1 gap-5">{across.map((s) => <ThumbStory key={s.id} s={s} />)}</div>
+            </aside>
+          )}
+          </div>
+
+          <section id="high-courts" className="mt-12 scroll-mt-6" aria-labelledby="selected-court-title">
             <SectionTitle id="selected-court-title" kicker={selected.key === "all" ? "Latest from every High Court" : "High Court"} title={selected.name}
               href={`/news/court/${selected.key === "all" ? "high-courts" : selected.key}`} />
             <div aria-live="polite">
