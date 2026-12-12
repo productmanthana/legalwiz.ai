@@ -1,0 +1,355 @@
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearch } from "wouter";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, ExternalLink, Headphones, Pin, Share2, Sparkles, EyeOff, Eye, RefreshCw } from "lucide-react";
+import { Badge } from "@workspace/vakilgenius-news/components/ui/badge";
+import { Button } from "@workspace/vakilgenius-news/components/ui/button";
+import { Separator } from "@workspace/vakilgenius-news/components/ui/separator";
+import { Skeleton } from "@workspace/vakilgenius-news/components/ui/skeleton";
+import { NewsLayout, useNewsMe, useNewsTitle } from "@/components/news/news-layout";
+import { KeyTakeaways, StoryViews, type NewsBrief } from "@/components/news/story-views";
+import { Empty, newsDate, newsFetch, newsPhoto, photoAlt, SectionTitle, StoryCard, TextStory, ThumbStory, type NewsCard, type NewsStory } from "@/components/news/news-cards";
+
+type HomeData = {
+  lead: NewsCard | null;
+  latest: NewsCard[];
+  supremeCourt: NewsCard[];
+  highCourts: { key: string; name: string; short: string; count: number }[];
+  byCourt: Record<string, NewsCard[]>;
+  byTopic: Record<string, NewsCard[]>;
+  total: number;
+};
+type ListData = { stories: NewsCard[]; total: number; page: number; pageSize: number; courtName: string | null };
+
+const STATE_KEY = "vg-news-court";
+
+function Loading() {
+  return (
+    <div className="grid grid-cols-1 gap-8 py-8 md:grid-cols-[16rem_minmax(0,1fr)]">
+      <Skeleton className="h-96 w-full" />
+      <div className="space-y-4"><Skeleton className="h-[28rem] w-full" /><Skeleton className="h-8 w-2/3" /><Skeleton className="h-4 w-1/2" /></div>
+    </div>
+  );
+}
+
+function ErrorBox({ message, retry }: { message: string; retry: () => void }) {
+  return (
+    <div className="my-10 border bg-muted/40 px-6 py-10 text-center">
+      <p className="font-serif text-2xl">The news could not be loaded</p>
+      <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+      <Button className="mt-5" variant="outline" onClick={retry}>Try again</Button>
+    </div>
+  );
+}
+
+/** Super admins only: ask the news desk to write new stories now. */
+function DeskButton() {
+  const me = useNewsMe();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!me?.isSuperAdmin) return null;
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch(`${import.meta.env.BASE_URL}api/admin/news/run`, { method: "POST", credentials: "same-origin" });
+      const j = await r.json().catch(() => ({}));
+      setMsg(j.message ?? j.error ?? "Done.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-3 border border-dashed px-4 py-3 text-sm">
+      <span className="text-muted-foreground">Super admin:</span>
+      <Button size="sm" variant="outline" onClick={run} disabled={busy} data-testid="button-news-run"><RefreshCw /> Write new stories now</Button>
+      {msg && <span className="text-muted-foreground">{msg}</span>}
+    </div>
+  );
+}
+
+export function NewsHomePage() {
+  useNewsTitle("vakilgenius News — Supreme Court and High Court judgments, clearly reported", "Free reports on the latest judgments of the Supreme Court and 12 High Courts of India, written from the judgments themselves.");
+  const q = useQuery({ queryKey: ["news-home"], queryFn: () => newsFetch<HomeData>("/news/home") });
+  const [court, setCourt] = useState<string>(() => (typeof localStorage !== "undefined" && localStorage.getItem(STATE_KEY)) || "karnataka");
+  useEffect(() => { try { localStorage.setItem(STATE_KEY, court); } catch { /* private mode */ } }, [court]);
+
+  if (q.isLoading) return <NewsLayout><Loading /></NewsLayout>;
+  if (q.isError || !q.data) return <NewsLayout><ErrorBox message={(q.error as Error)?.message ?? ""} retry={() => q.refetch()} /></NewsLayout>;
+  const d = q.data;
+  const selected = d.highCourts.find((c) => c.key === court) ?? d.highCourts[0]!;
+  const hc = d.byCourt[selected.key] ?? [];
+  const lead = d.lead;
+  const leadIds = new Set([lead?.id, ...hc.map((s) => s.id)]);
+  // One story per High Court, and no photo repeated, so the list never shows the same court twice.
+  const across: NewsCard[] = [];
+  for (const s of d.latest) {
+    if (across.length >= 6) break;
+    if (s.courtType !== "hc" || s.courtKey === selected.key || s.id === lead?.id) continue;
+    if (across.some((a) => a.courtKey === s.courtKey || a.imageKey === s.imageKey)) continue;
+    across.push(s);
+  }
+  const headlines = d.latest.filter((s) => !leadIds.has(s.id) && !across.some((a) => a.id === s.id)).slice(0, 3);
+  const everyday = (["Tax", "Property", "Family", "Consumer"] as const).map((t) => ({ t, s: d.byTopic[t]?.[0] })).filter((x): x is { t: typeof x.t; s: NewsCard } => !!x.s);
+  const criminal = d.byTopic["Criminal"] ?? [];
+  const choose = (key: string) => {
+    setCourt(key);
+    if (window.matchMedia("(max-width: 767px)").matches) document.getElementById("high-courts")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <NewsLayout>
+      <div className="flex items-center justify-between gap-4 py-6">
+        <div className="flex items-center gap-3"><span className="h-px w-8 bg-primary" /><p className="text-xs font-semibold uppercase tracking-widest text-primary">The legal brief</p></div>
+        <p className="hidden text-xs text-muted-foreground sm:block">The judgments shaping India.</p>
+      </div>
+      <DeskButton />
+
+      <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[16rem_minmax(0,1fr)] lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside aria-labelledby="your-court-title" className="min-w-0 md:sticky md:top-6">
+          <div className="border bg-accent p-4">
+            <h2 id="your-court-title" className="font-serif text-3xl leading-tight">Your High Court</h2>
+            <p className="mb-4 mt-3 text-sm leading-relaxed text-muted-foreground">The decisions shaping your practice, closer to home.</p>
+            <div className="grid grid-cols-1 gap-1" aria-label="High Court reports by state">
+              {d.highCourts.map((c) => (
+                <Button key={c.key} size="sm" variant={selected.key === c.key ? "default" : "ghost"} aria-pressed={selected.key === c.key}
+                  aria-label={`${c.short}, ${c.count} ${c.count === 1 ? "story" : "stories"}`} className="w-full justify-between gap-2"
+                  onClick={() => choose(c.key)} data-testid={`button-court-${c.key}`}>
+                  <span className="whitespace-nowrap">{c.short}</span>
+                  <span className="flex shrink-0 items-center gap-2"><span className="tabular-nums">{c.count}</span><ChevronRight className="size-4" /></span>
+                </Button>
+              ))}
+            </div>
+            <p className="mt-4 border-t pt-4 text-xs leading-relaxed text-muted-foreground">Reports from 12 High Courts.<br />Open to everyone. No subscription required.</p>
+          </div>
+        </aside>
+
+        <div className="min-w-0">
+          <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          {lead ? (
+            <article className="relative isolate flex min-h-[26rem] items-end overflow-hidden bg-sidebar text-sidebar-foreground md:min-h-[36rem]">
+              <img className="absolute inset-0 -z-20 h-full w-full object-cover" src={newsPhoto(lead.courtType === "sc" ? "supreme-court" : lead.imageKey)} alt={photoAlt(lead.courtType === "sc" ? "supreme-court" : lead.imageKey)} fetchPriority="high" />
+              <div className="absolute inset-0 -z-10 bg-gradient-to-t from-sidebar via-sidebar/70 to-transparent" />
+              <div className="w-full p-5 pt-24 md:p-10 md:pt-32">
+                <div className="mb-5 flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-widest"><Badge>Lead story</Badge><span>{lead.court}</span></div>
+                <h1 className="max-w-3xl font-serif text-3xl font-medium leading-tight tracking-tight text-white md:text-5xl">
+                  <Link href={`/news/${lead.slug}`} data-testid="link-lead-story">{lead.headline}</Link>
+                </h1>
+                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-sidebar-foreground/85 md:text-base">{lead.standfirst}</p>
+                <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 text-xs">
+                  <span>{newsDate(lead)}</span><span className="h-3 border-l border-sidebar-foreground/40" /><span>{lead.readMinutes} min read</span>
+                  {lead.law && <span className="font-mono">{lead.law}</span>}
+                  {lead.outcome && <Badge variant="secondary">{lead.outcome}</Badge>}
+                  <Link href={`/news/${lead.slug}`} className="flex items-center gap-2 font-medium sm:ml-auto">Read the story <ArrowRight className="size-4" /></Link>
+                </div>
+              </div>
+            </article>
+          ) : (
+            <Empty title="The first reports are on their way" text="Our news desk writes reports from the latest Supreme Court and High Court judgments every few hours. Please check back soon." />
+          )}
+          {across.length > 0 && (
+            <aside aria-labelledby="across-courts-title" className="min-w-0 border-t pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+              <h2 id="across-courts-title" className="mb-5 font-serif text-2xl leading-tight">Across the courts</h2>
+              <div className="grid grid-cols-1 gap-5">{across.map((s) => <ThumbStory key={s.id} s={s} />)}</div>
+            </aside>
+          )}
+          </div>
+
+          <section id="high-courts" className="mt-12 scroll-mt-6" aria-labelledby="selected-court-title">
+            <SectionTitle id="selected-court-title" kicker="Across the benches" title={selected.name} href={`/news/court/${selected.key}`} />
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" aria-live="polite">
+              <div className="min-w-0">
+                {hc[0] ? <StoryCard s={hc[0]} large /> : <Empty title={`No ${selected.short} reports yet`} text="New judgments from this High Court will be reported here as soon as they are published." />}
+              </div>
+              {hc.length > 1 && <div className="min-w-0 space-y-5">{hc.slice(1, 5).map((s) => <ThumbStory key={s.id} s={s} kicker={`Also from ${selected.short}`} />)}</div>}
+            </div>
+          </section>
+
+          {headlines.length > 0 && <>
+            <div className="mb-7 mt-12 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+              <h2 className="font-serif text-3xl">In the headlines</h2>
+              <span className="text-xs uppercase tracking-wider text-muted-foreground">Latest reports</span>
+            </div>
+            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">{headlines.map((s) => <StoryCard key={s.id} s={s} />)}</div>
+          </>}
+
+          <aside className="my-12 flex flex-col items-start justify-between gap-5 border-y bg-accent px-5 py-6 md:px-6">
+            <div className="flex items-start gap-4"><Sparkles className="mt-1 size-5 shrink-0 text-primary" />
+              <div><p className="font-serif text-2xl text-primary">Read the news. Understand the law.</p><p className="mt-1 text-sm text-muted-foreground">Go from a judgment to a researched answer with vakilgenius.</p></div>
+            </div>
+            <Button variant="outline" asChild><Link href="/sign-up">Ask vakilgenius about a judgment <ArrowUpRight /></Link></Button>
+          </aside>
+
+          {d.supremeCourt.length > 0 && (
+            <section id="supreme-court" className="scroll-mt-6">
+              <SectionTitle title="Supreme Court" kicker="From the apex court" href="/news/court/supreme-court" />
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">{d.supremeCourt.slice(0, 2).map((s) => <StoryCard key={s.id} s={s} large />)}</div>
+            </section>
+          )}
+
+          {criminal.length > 0 && (
+            <section className="mt-14">
+              <SectionTitle title="Criminal law" kicker="Liberty · Procedure · Justice" href="/news/topic/Criminal" />
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">{criminal.slice(0, 2).map((s) => <StoryCard key={s.id} s={s} large />)}</div>
+            </section>
+          )}
+
+          {everyday.length > 0 && (
+            <section className="mt-14">
+              <SectionTitle title="Law in everyday life" kicker="Beyond the courtroom" />
+              <div className="grid grid-cols-1 gap-x-8 gap-y-12 lg:grid-cols-2">
+                {everyday.map(({ t, s }) => (
+                  <div key={t}>
+                    <Link href={`/news/topic/${t}`} className="mb-4 block border-b pb-3 text-sm font-semibold text-primary hover:underline">{t}</Link>
+                    <StoryCard s={s} large />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="mt-14 grid grid-cols-1 overflow-hidden bg-sidebar text-sidebar-foreground lg:grid-cols-2">
+            <img src={newsPhoto("law-books")} alt={photoAlt("law-books")} className="h-56 w-full object-cover lg:h-full" loading="lazy" />
+            <div className="p-6 md:p-8">
+              <p className="flex items-center gap-2 text-xs uppercase tracking-widest"><Headphones className="size-4" /> The vakilgenius podcast</p>
+              <h2 className="mt-5 font-serif text-3xl leading-tight text-white md:text-4xl">The law, in conversation.</h2>
+              <p className="mt-4 text-sm leading-relaxed text-sidebar-foreground/80">Short episodes that explain important judgments and everyday legal questions in plain words.</p>
+              <Button asChild variant="secondary" className="mt-6"><Link href="/podcasts">Listen to the podcast <ArrowRight /></Link></Button>
+            </div>
+          </section>
+
+          <div className="mt-12 flex flex-col items-start justify-between gap-4 border-y py-7">
+            <div><h2 className="font-serif text-2xl">Put legal insight into practice.</h2><p className="mt-2 text-sm text-muted-foreground">Research the authorities. Build your argument. Draft with confidence.</p></div>
+            <Button asChild><Link href="/sign-up">Try vakilgenius free <ArrowUpRight /></Link></Button>
+          </div>
+        </div>
+      </div>
+    </NewsLayout>
+  );
+}
+
+/** Court, topic and search listings. */
+export function NewsListPage({ mode }: { mode: "court" | "topic" | "search" }) {
+  const params = useParams<{ court?: string; topic?: string }>();
+  const search = new URLSearchParams(useSearch());
+  const q = search.get("q") ?? "";
+  const [page, setPage] = useState(0);
+  const key = mode === "court" ? params.court ?? "" : mode === "topic" ? params.topic ?? "" : q;
+  useEffect(() => setPage(0), [key]);
+  const qs = new URLSearchParams({ page: String(page) });
+  if (mode === "court") qs.set("court", key);
+  if (mode === "topic") qs.set("topic", key);
+  if (mode === "search") qs.set("q", key);
+  const r = useQuery({ queryKey: ["news-list", mode, key, page], queryFn: () => newsFetch<ListData>(`/news/list?${qs.toString()}`) });
+  const title = mode === "search" ? `Search: ${q}` : mode === "topic" ? (key === "Constitutional" ? "Constitutional law" : `${key} law`) : r.data?.courtName ?? "Reports";
+  useNewsTitle(`${title} · vakilgenius News`);
+
+  return (
+    <NewsLayout>
+      <div className="py-8">
+        <SectionTitle kicker={mode === "search" ? `${r.data?.total ?? 0} matching reports` : mode === "topic" ? "Topic" : "Court"} title={title} />
+        {r.isLoading ? <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-80 w-full" />)}</div>
+          : r.isError || !r.data ? <ErrorBox message={(r.error as Error)?.message ?? ""} retry={() => r.refetch()} />
+          : r.data.stories.length === 0 ? <Empty title="No reports yet" text={mode === "search" ? "Try a court name, a section such as S. 138 NI Act, or a broader topic." : "New judgments will be reported here as soon as they are published."} />
+          : <>
+            <div className="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">{r.data.stories.map((s) => <StoryCard key={s.id} s={s} />)}</div>
+            {r.data.total > r.data.pageSize && (
+              <div className="mt-12 flex items-center justify-between border-t pt-5 text-sm">
+                <Button variant="outline" disabled={page === 0} onClick={() => setPage((p) => p - 1)}><ArrowLeft /> Newer</Button>
+                <span className="text-muted-foreground">Page {page + 1} of {Math.ceil(r.data.total / r.data.pageSize)}</span>
+                <Button variant="outline" disabled={(page + 1) * r.data.pageSize >= r.data.total} onClick={() => setPage((p) => p + 1)}>Older <ArrowRight /></Button>
+              </div>
+            )}
+          </>}
+      </div>
+    </NewsLayout>
+  );
+}
+
+export function NewsStoryPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const me = useNewsMe();
+  const qc = useQueryClient();
+  const r = useQuery({ queryKey: ["news-story", slug], queryFn: () => newsFetch<{ story: NewsStory & { brief: NewsBrief | null }; related: NewsCard[] }>(`/news/stories/${encodeURIComponent(slug)}`) });
+  const s = r.data?.story;
+  useNewsTitle(s ? `${s.headline} · vakilgenius News` : "vakilgenius News", s?.standfirst);
+  const [copied, setCopied] = useState(false);
+
+  if (r.isLoading) return <NewsLayout><div className="mx-auto max-w-3xl space-y-4 py-10"><Skeleton className="h-6 w-40" /><Skeleton className="h-24 w-full" /><Skeleton className="aspect-video w-full" /></div></NewsLayout>;
+  if (r.isError || !s) return <NewsLayout><div className="py-10"><Empty title="This story is not available" text="It may have been removed. Browse the latest reports instead." /><div className="mt-6 text-center"><Button asChild variant="outline"><Link href="/">Back to vakilgenius News</Link></Button></div></div></NewsLayout>;
+
+  const shareUrl = `${location.origin}${import.meta.env.BASE_URL}api/share/news/${s.slug}`;
+  const share = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: s.headline, text: s.standfirst, url: shareUrl }); } catch { /* closed */ }
+      return;
+    }
+    await navigator.clipboard.writeText(shareUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  const admin = async (body: { hidden?: boolean; pinned?: boolean }) => {
+    await fetch(`${import.meta.env.BASE_URL}api/admin/news/${s.id}`, { method: "PATCH", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    qc.invalidateQueries({ queryKey: ["news-home"] });
+    if (body.hidden) location.assign(import.meta.env.BASE_URL);
+    else r.refetch();
+  };
+
+  return (
+    <NewsLayout>
+      <article className="mx-auto max-w-3xl py-8 md:py-12">
+        <Link href={`/news/court/${s.courtKey}`} className="text-xs font-semibold uppercase tracking-wider text-primary hover:underline">{s.court}</Link>
+        <h1 className="mt-4 font-serif text-3xl font-medium leading-tight tracking-tight md:text-5xl" data-testid="text-story-headline">{s.headline}</h1>
+        <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{s.standfirst}</p>
+        <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <span>{newsDate(s)}</span><span>·</span><span>{s.readMinutes} min read</span>
+          {s.outcome && <Badge variant="secondary">{s.outcome}</Badge>}
+          {s.law && <span className="font-mono">{s.law}</span>}
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={share} data-testid="button-share-story"><Share2 /> {copied ? "Link copied" : "Share"}</Button>
+        </div>
+        {me?.isSuperAdmin && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 border border-dashed px-3 py-2 text-sm">
+            <span className="text-muted-foreground">Super admin:</span>
+            <Button size="sm" variant="outline" onClick={() => admin({ pinned: !s.pinned })}><Pin /> {s.pinned ? "Unpin" : "Pin as lead"}</Button>
+            <Button size="sm" variant="outline" onClick={() => admin({ hidden: true })}><EyeOff /> Hide story</Button>
+            {s.hidden && <span className="flex items-center gap-1 text-muted-foreground"><Eye className="size-4" /> Hidden</span>}
+          </div>
+        )}
+        {s.brief && s.brief.keyPoints.length > 0 ? (
+          <>
+            <KeyTakeaways brief={s.brief} />
+            <StoryViews s={s} brief={s.brief} />
+          </>
+        ) : (
+          <>
+            <img src={newsPhoto(s.imageKey)} alt={photoAlt(s.imageKey)} className="mt-8 aspect-video w-full object-cover" />
+            <p className="mt-2 text-xs text-muted-foreground">Representative photograph.</p>
+            <div className="mt-8 space-y-5">
+              {s.body.split(/\n\s*\n/).map((p, i) => <p key={i} className={i === 0 ? "font-serif text-xl leading-relaxed" : "leading-relaxed"}>{p}</p>)}
+            </div>
+          </>
+        )}
+
+        <div className="mt-10 border bg-accent p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">The judgment</p>
+          <p className="mt-2 font-serif text-xl leading-snug">{s.judgmentTitle}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{s.court}{s.judgmentDate ? ` · ${newsDate(s)}` : ""}{s.bench ? ` · ${s.bench}` : ""}</p>
+          <Button asChild variant="outline" size="sm" className="mt-4"><a href={s.judgmentUrl} target="_blank" rel="noreferrer">Read the full judgment <ExternalLink /></a></Button>
+        </div>
+
+        <Separator className="my-10" />
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div><p className="font-serif text-2xl text-primary">Have a case like this?</p><p className="mt-1 text-sm text-muted-foreground">Research the law, find related judgments and draft with vakilgenius.</p></div>
+          <Button asChild><Link href={me ? "/assistant" : "/sign-up"}>Ask vakilgenius <ArrowUpRight /></Link></Button>
+        </div>
+        <p className="mt-6 text-xs text-muted-foreground">This report is written from the judgment for general information only. It is not legal advice. Please read the full judgment before relying on it.</p>
+      </article>
+
+      {r.data!.related.length > 0 && (
+        <section className="pb-4">
+          <SectionTitle kicker="Keep reading" title="Related reports" />
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">{r.data!.related.map((x) => <StoryCard key={x.id} s={x} />)}</div>
+        </section>
+      )}
+    </NewsLayout>
+  );
+}

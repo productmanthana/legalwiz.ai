@@ -13,9 +13,9 @@ const norm = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-const sameCase = (a: string, b: string) => norm(a).includes(norm(b)) || norm(b).includes(norm(a));
+export const sameCase = (a: string, b: string) => norm(a).includes(norm(b)) || norm(b).includes(norm(a));
 
-const tidFromUrl = (url: string | null) => url?.match(/indiankanoon\.org\/doc\/(\d+)/)?.[1] ?? null;
+export const tidFromUrl = (url: string | null) => url?.match(/indiankanoon\.org\/doc\/(\d+)/)?.[1] ?? null;
 
 const pdfUrl = (tid: string) => `/api/legal-kanoon/doc/${encodeURIComponent(tid)}/pdf`;
 
@@ -32,7 +32,7 @@ export function judgmentUrl(caseName: string, library: LibraryJudgment[], online
   return judgmentPdf(caseName, library, online) ?? `https://indiankanoon.org/search/?formInput=${encodeURIComponent(caseName)}`;
 }
 
-export function addJudgmentLinks(answer: string, library: LibraryJudgment[], label: string, online: OnlineJudgment[] = []): string {
+export function addJudgmentLinks(answer: string, library: LibraryJudgment[], label: string, online: OnlineJudgment[] = [], skip: Set<string> = new Set()): string {
   const lines = answer.split("\n");
   let start = -1;
   for (let i = lines.length - 1; i >= 0; i--) if (/^#{1,6}\s/.test(lines[i]!)) { start = i; break; }
@@ -40,8 +40,11 @@ export function addJudgmentLinks(answer: string, library: LibraryJudgment[], lab
   for (let i = start + 1; i < lines.length; i++) {
     const m = lines[i]!.match(/^\s*[-*]\s+\*\*([^*]+?)\*\*/);
     // Skip only when the PDF copy is already linked; a plain Indian Kanoon link still gets the direct download.
+    // A judgment marked "not found on Indian Kanoon" gets no copy link: there is no confirmed copy.
+    if (/^\s*>\s*⚠/.test(lines[i + 1] ?? "")) continue;
     if (!m || !/\bv(s)?\.?\s/i.test(m[1]!) || /\]\(\/api\/legal-kanoon\/doc\/[^)]*\/pdf\)/.test(lines[i]!)) continue;
     const name = m[1]!.trim();
+    if (skip.has(name)) continue;
     const pdf = judgmentPdf(name, library, online);
     const link = pdf ? `[${label} (PDF)](${pdf})` : `[${label}](${judgmentUrl(name, library, online)})`;
     lines[i] = `${lines[i]!.trimEnd()} ${link}`;

@@ -65,9 +65,9 @@ function Body({ c }: { c: Case }) {
           <Stat label="Open queries" value={n(s.openQueries)} hint={`${n(s.documents)} docs · ${n(s.familyMembers)} family`} />
         </div>
       )}
-      <div className="grid xl:grid-cols-[1.4fr_1fr] gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-5">
         <Panel title="Case details" actions={<><SavedTick show={saved} />{a.canEdit && <Button size="sm" variant="outline" onClick={() => setEdit(true)} data-testid="button-edit-case"><Pencil />Edit</Button>}</>}>
-          <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
             {details.map(([k, v]) => (
               <div key={k} className={k === "Notice details" || k === "Officer" ? "sm:col-span-2" : ""}>
                 <dt className="text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground font-semibold">{k}</dt>
@@ -93,7 +93,7 @@ function Body({ c }: { c: Case }) {
           )}
         </Panel>
       </div>
-      <div className="grid xl:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         <Panel title="Financial periods" description={c.caseType === "lokayukta_da" ? "The check_period period drives the DA calculation." : "Periods used to group schedules."}
           actions={a.canEdit && <Button size="sm" variant="outline" onClick={() => setPOpen(true)} data-testid="button-add-period"><Plus />Add period</Button>}>
           {periods.isLoading ? <LoadingRows rows={3} /> : periods.isError ? <ErrorState error={periods.error} onRetry={() => periods.refetch()} /> : !periods.data?.length ? (

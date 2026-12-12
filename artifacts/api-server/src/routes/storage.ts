@@ -5,12 +5,14 @@ import { RequestUploadUrlBody } from "@workspace/api-zod";
 import express, { Router, type IRouter, type Request, type Response } from "express";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { localObjectDir, saveLocalObject } from "../lib/localObjectStorage";
-import { loadCase } from "../lib/access";
+import { currentUser, isSuperAdmin, loadCase } from "../lib/access";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+/** Super admins upload podcast audio/video, which can be much larger than case documents. */
+const MAX_ADMIN_UPLOAD_BYTES = 1024 * 1024 * 1024;
 
 /** Mints a presigned upload URL. requireUser is mounted before this router, so callers are signed in. */
 router.post("/storage/uploads/request-url", async (req: Request, res: Response) => {
@@ -19,8 +21,9 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response) 
     res.status(400).json({ error: "Missing or invalid required fields" });
     return;
   }
-  if (parsed.data.size > MAX_UPLOAD_BYTES) {
-    res.status(400).json({ error: "Files larger than 50 MB are not accepted" });
+  const admin = isSuperAdmin(currentUser(req)) && !localObjectDir();
+  if (parsed.data.size > (admin ? MAX_ADMIN_UPLOAD_BYTES : MAX_UPLOAD_BYTES)) {
+    res.status(400).json({ error: admin ? "Files larger than 1 GB are not accepted" : "Files larger than 50 MB are not accepted" });
     return;
   }
   try {

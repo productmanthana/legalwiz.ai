@@ -34,7 +34,8 @@ export type LegalDoc = {
   verification?: string[];
   place: string;
   date: string;
-  signature: { name: string; lines: string[] };
+  /** Absent for a free-standing draft that already carries its own signature/verification block. */
+  signature?: { name: string; lines: string[] };
   records?: { columns: string[]; rows: string[][] };
   note?: string;
 };
@@ -45,8 +46,8 @@ type Message = { content: string; createdAt: Date; citations: { kind: string; id
 const plain = (s: string) =>
   s
     .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/__(.+?)__/g, "$1")
-    .replace(/(^|\s)[*_](\S.*?\S|\S)[*_](?=\s|$|[.,;:])/g, "$1$2")
+    .replace(/__([^_].*?)__/g, "$1")
+    .replace(/(^|\s)[*_]([^\s_].*?[^\s_]|[^\s_])[*_](?=\s|$|[.,;:])/g, "$1$2")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
     .trim();
@@ -114,6 +115,11 @@ function parseBlocks(lines: string[]): LegalBlock[] {
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
+    // Markdown section rules ("---") separate parts; they are not paragraphs.
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      flush();
+      continue;
+    }
     if (/^\s*\|/.test(line)) {
       flush();
       const block: string[] = [];
@@ -127,6 +133,13 @@ function parseBlocks(lines: string[]): LegalBlock[] {
     if (heading) {
       flush();
       out.push({ type: "heading", text: headingText(heading[1]!) });
+      continue;
+    }
+    // A note under a list item ("  > Held: ...", e.g. a judgment's summary) continues that item.
+    const note = line.match(/^\s*>\s?(.*)/);
+    if (note && items.length) {
+      const text = plain(note[1]!);
+      if (text) items[items.length - 1] += ` — ${text}`;
       continue;
     }
     const bullet = line.match(/^\s*[-*+]\s+(.*)/);
@@ -150,7 +163,7 @@ function parseBlocks(lines: string[]): LegalBlock[] {
     }
     flushItems();
     // The renderer numbers every paragraph, so drop the answer's own list markers.
-    para.push(line.trim().replace(/^\d+[.)]\s+/, ""));
+    para.push(line.trim().replace(/^>\s?/, "").replace(/^\d+[.)]\s+/, ""));
   }
   flush();
   return out;
@@ -188,6 +201,26 @@ export function buildLegalDoc(c: CaseRow, question: string, m: Message, author: 
     start = i + 1;
   }
 
+  // A draft often opens with its court line in bold or plain text, then the case number and the
+  // parties, then the "# APPLICATION FOR …" title. Keep that block as the cause title.
+  const written: string[] = [];
+  if (!leading.length) {
+    const at = lines.findIndex((l) => l.trim());
+    const firstLine = at >= 0 ? plain(lines[at]!.replace(/^#{1,6}\s+/, "")) : "";
+    if (at >= 0 && FORUM.test(firstLine)) {
+      leading.push(firstLine);
+      start = at + 1;
+      const titleAt = lines.findIndex((l, i) => i > at && i <= at + 45 && /^#\s+\S/.test(l));
+      if (titleAt > 0) {
+        for (const l of lines.slice(at + 1, titleAt)) {
+          const t = plain(l.replace(/^#{1,6}\s+/, "").replace(/^[-*]\s+/, "")).replace(/\s+$/, "");
+          if (t && !/^[-*_]{3,}$/.test(t)) written.push(t);
+        }
+        start = titleAt;
+      }
+    }
+  }
+
   let title = "";
   const first = lines.findIndex((l, i) => i >= start && l.trim());
   if (first >= 0) {
@@ -219,8 +252,8 @@ export function buildLegalDoc(c: CaseRow, question: string, m: Message, author: 
   const forum = leading.filter((l) => FORUM.test(l)).map((l) => l.toUpperCase());
   const inMatter = leading.filter((l) => MATTER.test(l));
 
-  const causeTitle: string[] = [];
-  if (kind === "pleading") {
+  const causeTitle: string[] = [...written];
+  if (kind === "pleading" && !written.length) {
     causeTitle.push(inMatter[0]?.toUpperCase() ?? "IN THE MATTER OF");
     if (c.subjectName) causeTitle.push(c.subjectName);
     causeTitle.push(c.title);
@@ -281,5 +314,29 @@ export function buildLegalDoc(c: CaseRow, question: string, m: Message, author: 
   }
 
   return doc;
+}
+
+/**
+ * The same layout for an answer with no case behind it (general mode). The draft's own cause title,
+ * verification and signature lines are kept as written, so nothing case-specific is added.
+ */
+export function buildGeneralLegalDoc(question: string, answer: string, createdAt: Date, author: string): LegalDoc {
+  const blank = { title: "", subjectName: null, referenceNumber: null, noticeDate: null, jurisdiction: null, assignedAdvocate: null, investigatingAuthority: null, officerDetails: null, caseType: "custom" } as unknown as CaseRow;
+  const d = buildLegalDoc(blank, question, { content: answer, createdAt, citations: [] }, author);
+  const drafted = d.forum.length > 0 || /\bverif(y|ication)\b|\bdeponent\b|\bsignature\b/i.test(answer);
+  // The question is not a subject line for a free-standing draft; only the draft's own "Subject:" is kept.
+  const ownSubject = /^#{1,4}\s+subject\b/im.test(answer);
+  return {
+    ...d,
+    subject: ownSubject ? d.subject : undefined,
+    causeTitle: d.forum.length ? d.causeTitle.filter((l) => l && l !== "IN THE MATTER OF") : [],
+    submissionLine: undefined,
+    caseLine: undefined,
+    reference: undefined,
+    addressee: d.kind === "letter" ? ["To", "The Authority Concerned"] : undefined,
+    salutation: d.kind === "letter" ? d.salutation : undefined,
+    verification: undefined,
+    signature: drafted ? undefined : { name: author, lines: ["For internal review"] },
+  };
 }
 

@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { and, eq } from "drizzle-orm";
-import { db, casesTable, caseSharesTable, type User, type CaseRow } from "@workspace/db";
+import { and, eq, inArray, ne } from "drizzle-orm";
+import { db, casesTable, caseSharesTable, usersTable, type User, type CaseRow } from "@workspace/db";
 import { sessionUser } from "./auth";
 
 export type AccessRole = "owner" | "editor" | "reviewer" | "investigator";
@@ -15,16 +15,14 @@ declare global {
 }
 
 /**
- * Platform super admins. They are the only accounts that see legal-search spend and billing,
- * and the only ones allowed to view the full, all-user audit history.
+ * Platform super admins (users.is_super_admin). They manage firms and users, and are the only
+ * accounts that see legal-search spend, billing and the full, all-user audit history.
  */
-const SUPER_ADMIN_EMAILS = ["drsampathkumarpatil@gmail.com", "sanjk0604@gmail.com"];
-
-export function isSuperAdmin(user: { email: string }): boolean {
-  return SUPER_ADMIN_EMAILS.includes(user.email.trim().toLowerCase());
+export function isSuperAdmin(user: { isSuperAdmin?: boolean }): boolean {
+  return !!user.isSuperAdmin;
 }
 
-export function isAuditAdmin(user: { email: string }): boolean {
+export function isAuditAdmin(user: { isSuperAdmin?: boolean }): boolean {
   return isSuperAdmin(user);
 }
 
@@ -46,12 +44,20 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
 
 export async function resolveCaseRole(user: User, c: CaseRow): Promise<AccessRole | null> {
   if (c.ownerId === user.id) return "owner";
-  if (!user.email) return null;
-  const [share] = await db
-    .select()
-    .from(caseSharesTable)
-    .where(and(eq(caseSharesTable.caseId, c.id), eq(caseSharesTable.email, user.email.toLowerCase())));
-  return (share?.accessRole as AccessRole | undefined) ?? null;
+  let role: AccessRole | null = null;
+  if (user.email) {
+    const [share] = await db
+      .select()
+      .from(caseSharesTable)
+      .where(and(eq(caseSharesTable.caseId, c.id), eq(caseSharesTable.email, user.email.toLowerCase())));
+    role = (share?.accessRole as AccessRole | undefined) ?? null;
+  }
+  // A firm admin can open and work on every case owned by someone in their firm.
+  if (user.isFirmAdmin && user.firmId && role !== "editor") {
+    const [owner] = await db.select({ firmId: usersTable.firmId }).from(usersTable).where(eq(usersTable.id, c.ownerId));
+    if (owner?.firmId === user.firmId) role = "editor";
+  }
+  return role;
 }
 
 export type Need = "read" | "edit" | "investigate" | "owner";
@@ -113,6 +119,17 @@ export async function accessibleCases(user: User): Promise<{ c: CaseRow; role: A
       .where(eq(caseSharesTable.email, user.email.toLowerCase()));
     for (const s of shared) {
       if (!result.some((r) => r.c.id === s.c.id)) result.push({ c: s.c, role: s.role as AccessRole });
+    }
+  }
+  if (user.isFirmAdmin && user.firmId) {
+    const members = await db.select({ id: usersTable.id }).from(usersTable).where(and(eq(usersTable.firmId, user.firmId), ne(usersTable.id, user.id)));
+    if (members.length) {
+      const firmCases = await db.select().from(casesTable).where(inArray(casesTable.ownerId, members.map((m) => m.id)));
+      for (const c of firmCases) {
+        const i = result.findIndex((r) => r.c.id === c.id);
+        if (i < 0) result.push({ c, role: "editor" });
+        else if (result[i]!.role !== "owner") result[i] = { c, role: "editor" };
+      }
     }
   }
   return result;

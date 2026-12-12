@@ -1,1 +1,11 @@
 - [Zod dates vs Drizzle strings](fintrace-codegen-dates.md) — keep orval zod from coercing dates; server never zod-parses responses.
+- [Bank statement trust boundary](statement-trust-boundary.md) — rows count only when they tie to the printed balance; never invent rows; totals and mapping by code.
+- [Signed-in screens and browser uploads](browser-verification-and-uploads.md) — headless Chromium with a session cookie; uploads need a real-browser test, curl hides CORS failures.
+- [Long document readings](long-document-reads.md) — readings resume after restarts; model calls need timeouts; big scanned pages cap render width.
+- [Salary / regular credit series](regular-credit-series.md) — unnamed cheque/IMPS credits carry salary; detect the series in code, keyword search under-reports.
+- [Judgment verification](judgment-verification.md) — check AI-named judgments on Indian Kanoon by name AND date; general chat is Indian Kanoon first, web only for latest.
+- [Public pages and /me loop](public-pages-me-loop.md) — header useGetMe must not refetch/retry on mount or signed-out visitors loop on 401.
+- [Streaming in production](streaming-in-production.md) — answer stream must be text/event-stream + padding or the live proxy buffers it.
+- [Live site privacy](live-site-privacy.md) — Private publishing makes the live site hang with no server logs; check visibility first.
+- [Mobile layout rules](mobile-layout.md) — base grid-cols-1, tables in overflow-x-auto; check all routes at 360/320 px.
+- [News desk and theme scoping](news-desk.md) — news pages use the design system only inside .vg-news; stories from real judgments, daily cap, prod-only timer.

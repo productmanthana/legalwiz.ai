@@ -6,10 +6,12 @@ import { currentUser, isAuditAdmin, isSuperAdmin } from "../lib/access";
 import { audit, diff } from "../lib/audit";
 import { aiConfigured } from "../lib/ai";
 import { seedDemoCase } from "../lib/demo";
+import { firmOf, serializeFirm } from "../lib/firms";
 
 const router: IRouter = Router();
 
-export function serializeUser(u: typeof usersTable.$inferSelect) {
+export async function serializeUser(u: typeof usersTable.$inferSelect) {
+  const firm = await firmOf(u);
   return {
     id: u.id,
     email: u.email,
@@ -20,11 +22,16 @@ export function serializeUser(u: typeof usersTable.$inferSelect) {
     onboarded: u.onboarded,
     canViewAudit: isAuditAdmin(u),
     isSuperAdmin: isSuperAdmin(u),
+    isFirmAdmin: u.isFirmAdmin,
+    mobile: u.mobile,
+    barEnrolment: u.barEnrolment,
+    city: u.city,
+    firm: firm ? serializeFirm(firm) : null,
   };
 }
 
 router.get("/me", async (req, res): Promise<void> => {
-  res.json(serializeUser(currentUser(req)));
+  res.json(await serializeUser(currentUser(req)));
 });
 
 router.patch("/me", async (req, res): Promise<void> => {
@@ -38,7 +45,7 @@ router.patch("/me", async (req, res): Promise<void> => {
   const [updated] = await db.update(usersTable).set(patch).where(eq(usersTable.id, user.id)).returning();
   const d = diff(user as unknown as Record<string, unknown>, patch);
   await audit(req, { action: "profile.updated", entityType: "user", entityId: user.id, summary: "Updated profile", previous: d.previous, next: d.next });
-  res.json(serializeUser(updated!));
+  res.json(await serializeUser(updated!));
 });
 
 router.get("/service-status", async (_req, res): Promise<void> => {

@@ -24,7 +24,7 @@ function Body({ c }: { c: Case }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h2 className="font-display text-xl">Investigation queries</h2><p className="text-xs text-muted-foreground">Each question, its responses, assessments and follow-ups — one thread per query.</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <select className={cn(nativeSelect, "h-9 text-xs")} value={status} onChange={(e) => setStatus(e.target.value)} data-testid="filter-query-status"><option value="">All statuses</option>{QUERY_STATUSES.map((s) => <option key={s} value={s}>{human(s)}</option>)}</select>
           {canRaise && <Button onClick={() => setOpen(true)} data-testid="button-new-query"><Plus />New query</Button>}
         </div>

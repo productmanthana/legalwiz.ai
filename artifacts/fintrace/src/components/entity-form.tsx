@@ -17,6 +17,10 @@ export type FieldDef = {
   hint?: ReactNode;
   placeholder?: string;
   nullableSelect?: boolean;
+  /** Optional predicate to conditionally show/hide this field based on current form values. */
+  visibleWhen?: (vals: Record<string, string | boolean>) => boolean;
+  /** Optional dynamic label override based on current form values. */
+  dynamicLabel?: (vals: Record<string, string | boolean>) => string;
 };
 
 type Values = Record<string, unknown>;
@@ -54,10 +58,11 @@ export function EntityFormDialog({ open, onOpenChange, title, description, field
   useEffect(() => { if (open) { setVals(toForm(fields, initial)); setErr(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k: string, v: string | boolean) => setVals((p) => ({ ...p, [k]: v }));
+  const visibleFields = fields.filter((f) => !f.visibleWhen || f.visibleWhen(vals));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const missing = fields.find((f) => f.required && (vals[f.name] === "" || vals[f.name] === undefined));
-    if (missing) { setErr(`${missing.label} is required`); return; }
+    const missing = visibleFields.find((f) => f.required && (vals[f.name] === "" || vals[f.name] === undefined));
+    if (missing) { setErr(`${missing.dynamicLabel ? missing.dynamicLabel(vals) : missing.label} is required`); return; }
     onSubmit(fromForm(fields, vals));
   };
 
@@ -69,8 +74,10 @@ export function EntityFormDialog({ open, onOpenChange, title, description, field
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <form onSubmit={submit} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {fields.map((f) => (
-            <Field key={f.name} label={f.label + (f.required ? " *" : "")} hint={f.hint} className={cn((f.full || f.type === "textarea") && "sm:col-span-2")}>
+          {visibleFields.map((f) => {
+            const label = f.dynamicLabel ? f.dynamicLabel(vals) : f.label;
+            return (
+            <Field key={f.name} label={label + (f.required ? " *" : "")} hint={f.hint} className={cn((f.full || f.type === "textarea") && "sm:col-span-2")}>
               {f.type === "textarea" ? (
                 <Textarea rows={3} value={vals[f.name] as string} placeholder={f.placeholder} onChange={(e) => set(f.name, e.target.value)} data-testid={`input-${f.name}`} />
               ) : f.type === "select" ? (
@@ -88,7 +95,8 @@ export function EntityFormDialog({ open, onOpenChange, title, description, field
                   className={f.type === "number" ? "num text-right" : ""} onChange={(e) => set(f.name, e.target.value)} data-testid={`input-${f.name}`} />
               )}
             </Field>
-          ))}
+            );
+          })}
           {err && <div className="sm:col-span-2 text-xs text-destructive">{err}</div>}
           {footerNote && <div className="sm:col-span-2">{footerNote}</div>}
           <DialogFooter className="sm:col-span-2 mt-1">

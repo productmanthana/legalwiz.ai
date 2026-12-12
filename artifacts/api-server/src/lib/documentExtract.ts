@@ -5,8 +5,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as XLSX from "xlsx";
 import mammoth from "mammoth";
-import { readPageImage, readPageStrip, visionConfigured, type StripRead } from "./vision";
-import { cleanRow, joinStripRows, joinStripText, reconcileRows, renderRows, reviewCount, type TxnRow } from "./statementRows";
+import { READER_A_MODEL, READER_B_MODEL, readPageImage, readPageStrip, readStripRowsSecond, secondReaderConfigured, visionConfigured, type StripRead } from "./vision";
+import { cleanRow, joinStripRows, joinStripText, renderCheckedRows, type TxnRow } from "./statementRows";
+import { checkChain, countBreaks, finalizeStatement, mergeReaders, type ChainResult, type CheckedRow, type ReadRow, type TallyData } from "./statementCheck";
+import { readCsv, readPdfStatement, readWorkbook } from "./statementReaders";
 
 const run = promisify(execFile);
 
@@ -20,7 +22,10 @@ const run = promisify(execFile);
  */
 export type PageMethod = "text" | "vision" | "mixed";
 export type ExtractedPage = { pageNumber: number; text: string; method: PageMethod };
-export type Extraction = { kind: FileKind; pages: ExtractedPage[]; warnings: string[] };
+/** Rows of a statement document after the balance check, with the document's tally. */
+export type StatementResult = { rows: CheckedRow[]; tally: TallyData };
+/** `statement` is null when the document carries no statement rows. */
+export type Extraction = { kind: FileKind; pages: ExtractedPage[]; warnings: string[]; statement: StatementResult | null };
 export type FileKind = "text" | "spreadsheet" | "pdf" | "word" | "office" | "image" | "unsupported";
 
 const TEXT_EXT = new Set(["txt", "text", "md", "csv", "tsv", "json", "log", "xml", "html", "htm"]);
@@ -35,6 +40,9 @@ const MIN_IMAGE_W = 300;
 const MIN_IMAGE_H = 200;
 const MAX_VISION_PAGES = Number(process.env.MAX_VISION_PAGES_PER_DOCUMENT || 500);
 const VISION_CONCURRENCY = 3;
+/** Pages re-read with a hint when the running balance shows a gap on or just before them. */
+const MAX_REREAD_PAGES = Number(process.env.MAX_STATEMENT_REREAD_PAGES || 12);
+const STATEMENT_CATEGORY = "bank_statement";
 
 export function detectKind(name: string, contentType: string, buf: Buffer): FileKind {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
@@ -53,43 +61,93 @@ export function detectKind(name: string, contentType: string, buf: Buffer): File
   return "unsupported";
 }
 
-export async function extractDocument(buf: Buffer, name: string, contentType: string): Promise<Extraction> {
+/** Called while a long reading runs, with a short note of how far it has got. */
+export type ProgressFn = (note: string) => void;
+
+export async function extractDocument(buf: Buffer, name: string, contentType: string, category = "", onProgress: ProgressFn = () => {}): Promise<Extraction> {
   const kind = detectKind(name, contentType, buf);
   const warnings: string[] = [];
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  const isStatement = category === STATEMENT_CATEGORY;
   switch (kind) {
-    case "text":
-      return { kind, pages: [{ pageNumber: 1, text: buf.toString("utf8"), method: "text" }], warnings };
-    case "spreadsheet":
-      return { kind, pages: spreadsheetPages(buf), warnings };
+    case "text": {
+      const text = buf.toString("utf8");
+      const page: ExtractedPage = { pageNumber: 1, text, method: "text" };
+      let statement: StatementResult | null = null;
+      if (ext === "csv" || ext === "tsv" || contentType.includes("csv")) {
+        statement = codeStatement(readCsv(text), isStatement, {});
+        if (statement) page.text = [headLines(text), renderCheckedRows(asRender(statement.rows))].join("\n\n");
+      }
+      return { kind, pages: [page], warnings, statement };
+    }
+    case "spreadsheet": {
+      const pages = spreadsheetPages(buf);
+      const { rows, sheets } = readWorkbook(buf);
+      const statement = codeStatement(rows, isStatement, {
+        resetAtPage: sheets > 1,
+        warnings: sheets > 1 ? [`This workbook has ${sheets} sheets with statement rows; each sheet was checked on its own.`] : [],
+      });
+      if (statement) {
+        for (const p of pages) {
+          const own = statement.rows.filter((r) => r.page === p.pageNumber);
+          if (own.length) p.text = [headLines(p.text), renderCheckedRows(asRender(own))].join("\n\n");
+        }
+      }
+      return { kind, pages, warnings, statement };
+    }
     case "pdf":
-      return { kind, pages: await pdfPages(buf, warnings), warnings };
+      return { kind, ...(await pdfPages(buf, warnings, category, onProgress)), warnings };
     case "image": {
       if (!visionConfigured()) throw new Error("Image files need the vision model, which is not configured (set OPENAI_API_KEY).");
-      const ext = name.split(".").pop()?.toLowerCase() ?? "";
       const mime = contentType.startsWith("image/") ? contentType : IMAGE_MIME[ext] ?? "image/png";
-      const page: ExtractedPage = { pageNumber: 1, text: "", method: "vision" };
-      finishScans([{ page, scan: toScanRead([await readPageStrip(buf, mime, "the whole page")]) }]);
-      return { kind, pages: page.text ? [page] : [], warnings };
+      const src: PageSource = { strips: async () => [{ img: buf, mime, label: "the whole page" }] };
+      const stats = newStats();
+      const read = await readStatementPage(src, 1, SCAN_PASSES[0]!, isStatement ? "both" : "ifRows", stats);
+      const entries = new Map<number, PageEntry>([[1, { a: read.a, b: read.b }]]);
+      const statement = await buildStatement(entries, src, stats, 1);
+      const page: ExtractedPage = { pageNumber: 1, text: [read.text, statement ? renderCheckedRows(asRender(statement.rows)) : ""].filter(Boolean).join("\n\n"), method: "vision" };
+      return { kind, pages: page.text ? [page] : [], warnings, statement };
     }
     case "word": {
       if (!(await wordHasImages(buf))) {
         const { value } = await mammoth.extractRawText({ buffer: buf });
-        return { kind, pages: [{ pageNumber: 1, text: value, method: "text" }], warnings };
+        return { kind, pages: [{ pageNumber: 1, text: value, method: "text" }], warnings, statement: null };
       }
       const pdf = await convertToPdf(buf, "docx");
-      if (pdf) return { kind, pages: await pdfPages(pdf, warnings), warnings };
+      if (pdf) return { kind, ...(await pdfPages(pdf, warnings, category, onProgress)), warnings };
       warnings.push("The document contains images but LibreOffice is not installed, so only its text was indexed.");
       const { value } = await mammoth.extractRawText({ buffer: buf });
-      return { kind, pages: [{ pageNumber: 1, text: value, method: "text" }], warnings };
+      return { kind, pages: [{ pageNumber: 1, text: value, method: "text" }], warnings, statement: null };
     }
     case "office": {
-      const pdf = await convertToPdf(buf, name.split(".").pop()!.toLowerCase());
+      const pdf = await convertToPdf(buf, ext);
       if (!pdf) throw new Error("This format needs LibreOffice for conversion, which is not installed on the server.");
-      return { kind, pages: await pdfPages(pdf, warnings), warnings };
+      return { kind, ...(await pdfPages(pdf, warnings, category, onProgress)), warnings };
     }
     default:
       throw new Error("Unsupported file type for indexing.");
   }
+}
+
+const asRender = (rows: CheckedRow[]) => rows.map((r) => ({ ...r, check: r.check ?? "unchecked" }));
+
+/** The lines above a statement table (bank, holder, account number), kept as text beside the row table. */
+const headLines = (text: string) => text.split("\n").slice(0, 30).join("\n").trim();
+
+/**
+ * Do rows read by code look like a bank statement? Always for documents filed as bank statements;
+ * otherwise only with a running balance, or separate debit and credit columns in use.
+ */
+function looksLikeStatement(rows: ReadRow[], isStatement: boolean): boolean {
+  const txns = rows.filter((r) => r.kind === "txn");
+  if (!txns.length) return false;
+  if (isStatement || txns.some((r) => r.balance != null)) return true;
+  return txns.length >= 5 && txns.some((r) => r.debit != null) && txns.some((r) => r.credit != null);
+}
+
+function codeStatement(rows: ReadRow[], isStatement: boolean, opts: { resetAtPage?: boolean; warnings?: string[] }): StatementResult | null {
+  if (!looksLikeStatement(rows, isStatement)) return null;
+  return finalizeStatement(rows, { ...opts, readers: ["code"] });
 }
 
 function spreadsheetPages(buf: Buffer): ExtractedPage[] {
@@ -188,10 +246,12 @@ async function pageSizePx(pdfPath: string, page: number, dpi: number): Promise<{
 }
 
 type ScanRead = { text: string; rows: TxnRow[] };
-/** Scanned-page reading passes: the second, sharper pass runs only when rows fail the balance check. */
-const SCAN_PASSES = [
-  { dpi: 200, stripPx: 800 },
-  { dpi: 300, stripPx: 700 },
+type Pass = { dpi: number; stripPx: number; maxWidthPx: number };
+const A4_WIDTH_PT = 595;
+/** Scanned-page reading passes: the second, sharper pass is used for re-reading pages that show a gap. */
+const SCAN_PASSES: Pass[] = [
+  { dpi: 200, stripPx: 800, maxWidthPx: 2400 },
+  { dpi: 300, stripPx: 700, maxWidthPx: 3300 },
 ];
 
 function toScanRead(reads: StripRead[]): ScanRead {
@@ -201,117 +261,324 @@ function toScanRead(reads: StripRead[]): ScanRead {
   };
 }
 
-/** Rows on the page that do not agree with the running balance (checked on copies). */
-const pageReviewCount = (rows: TxnRow[]) => reviewCount(reconcileRows(rows.map((r) => ({ ...r }))));
+type Strip = { img: Buffer; mime: string; label: string };
+/** Where page images come from: a PDF rendered strip by strip, or a single image file. */
+type PageSource = { strips(page: number, pass: Pass): Promise<Strip[]> };
 
 /**
- * Reads a scanned page as overlapping horizontal strips so dense statement rows stay legible
- * to the vision model, then joins the strips without repeating the overlap.
+ * A page of a PDF as overlapping horizontal strips, so dense statement rows stay legible to the
+ * vision readers; the strips are joined afterwards without repeating the overlap.
  */
-async function readScannedPage(pdfPath: string, dir: string, page: number, pass: (typeof SCAN_PASSES)[number]): Promise<ScanRead> {
-  const { dpi, stripPx } = pass;
-  const { w, h } = await pageSizePx(pdfPath, page, dpi);
-  const overlap = Math.round(dpi * 0.45);
-  const n = Math.max(1, Math.ceil((h - overlap) / (stripPx - overlap)));
-  const stripH = Math.ceil((h + (n - 1) * overlap) / n);
-  const reads: StripRead[] = [];
-  for (let i = 0; i < n; i++) {
-    const y = i * (stripH - overlap);
-    const out = path.join(dir, `p${page}-${dpi}-${i}`);
-    await run("pdftoppm", ["-png", "-gray", "-r", String(dpi), "-f", String(page), "-l", String(page), "-x", "0", "-y", String(y), "-W", String(w), "-H", String(Math.min(stripH, h - y)), "-singlefile", pdfPath, out], { timeout: 120_000 });
-    const img = await fs.readFile(`${out}.png`);
-    await fs.rm(`${out}.png`, { force: true });
-    reads.push(await readPageStrip(img, "image/png", n === 1 ? "the whole page" : `strip ${i + 1} of ${n} of the page (top to bottom)`));
-  }
-  return toScanRead(reads);
+function pdfSource(pdfPath: string, dir: string): PageSource {
+  return {
+    async strips(page, pass) {
+      // Large pages (legal-size printouts, phone scans saved at poster size) are rendered no wider
+      // than the pass allows, and their strips are as tall, relative to the width, as on an A4 page.
+      // Rendering them at full resolution only multiplies the number of model calls.
+      const full = await pageSizePx(pdfPath, page, pass.dpi);
+      const dpi = full.w > pass.maxWidthPx ? Math.max(72, Math.floor((pass.dpi * pass.maxWidthPx) / full.w)) : pass.dpi;
+      const { w, h } = dpi === pass.dpi ? full : await pageSizePx(pdfPath, page, dpi);
+      const stripPx = Math.max(pass.stripPx, Math.round((pass.stripPx * w) / ((A4_WIDTH_PT * dpi) / 72)));
+      const overlap = Math.round(dpi * 0.45);
+      const n = Math.max(1, Math.ceil((h - overlap) / (stripPx - overlap)));
+      const stripH = Math.ceil((h + (n - 1) * overlap) / n);
+      const out: Strip[] = [];
+      for (let i = 0; i < n; i++) {
+        const y = i * (stripH - overlap);
+        const file = path.join(dir, `p${page}-${dpi}-${i}-${Math.random().toString(36).slice(2, 8)}`);
+        await run("pdftoppm", ["-png", "-gray", "-r", String(dpi), "-f", String(page), "-l", String(page), "-x", "0", "-y", String(y), "-W", String(w), "-H", String(Math.min(stripH, h - y)), "-singlefile", pdfPath, file], { timeout: 120_000 });
+        const img = await fs.readFile(`${file}.png`);
+        await fs.rm(`${file}.png`, { force: true });
+        out.push({ img, mime: "image/png", label: n === 1 ? "the whole page" : `strip ${i + 1} of ${n} of the page (top to bottom)` });
+      }
+      return out;
+    },
+  };
 }
 
-async function readScannedPageChecked(pdfPath: string, dir: string, page: number): Promise<ScanRead> {
-  let best = await readScannedPage(pdfPath, dir, page, SCAN_PASSES[0]!);
-  if (pageReviewCount(best.rows) === 0) return best;
-  const again = await readScannedPage(pdfPath, dir, page, SCAN_PASSES[1]!);
-  if (pageReviewCount(again.rows) < pageReviewCount(best.rows)) best = again;
-  return best;
-}
+type ReadStats = { visionPages: number; secondUsed: boolean; secondFailed: number; secondError: string };
+const newStats = (): ReadStats => ({ visionPages: 0, secondUsed: false, secondFailed: 0, secondError: "" });
 
-/** Checks rows across the whole document in page order and writes each page's final text. */
-function finishScans(scans: { page: ExtractedPage; scan: ScanRead }[]): void {
-  scans.sort((a, b) => a.page.pageNumber - b.page.pageNumber);
-  const owner = new Map<TxnRow, number>();
-  scans.forEach((s, i) => s.scan.rows.forEach((r) => owner.set(r, i)));
-  const kept = new Set(reconcileRows(scans.flatMap((s) => s.scan.rows)));
-  let no = 1;
-  for (const [i, s] of scans.entries()) {
-    const rows = s.scan.rows.filter((r) => kept.has(r) && owner.get(r) === i);
-    const table = renderRows(rows, no);
-    no += rows.filter((r) => r.kind === "txn").length;
-    s.page.text = [s.scan.text, table].filter(Boolean).join("\n\n");
-    s.page.method = "vision";
-  }
-}
+/** One page as read by the two readers: A gives the page's text and rows, B (when available) its rows. */
+type PageRead = { text: string; a: TxnRow[]; b: TxnRow[] | null };
 
-async function pdfPages(pdf: Buffer, warnings: string[]): Promise<ExtractedPage[]> {
-  if (!(await hasBinary("pdftotext"))) throw new Error("PDF tools (poppler-utils) are not installed on the server.");
-  return withTmp(async (dir) => {
-    const pdfPath = path.join(dir, "input.pdf");
-    await fs.writeFile(pdfPath, pdf);
-    const { stdout } = await run("pdftotext", ["-layout", "-enc", "UTF-8", pdfPath, "-"], { maxBuffer: 512 * 1024 * 1024, timeout: 300_000 });
-    // pdftotext separates pages with form feeds; the last element after the final \f is empty.
-    const texts = stdout.split("\f");
-    if (texts.length > 1 && texts[texts.length - 1]!.trim() === "") texts.pop();
-    const imagePages = await pagesWithImages(pdfPath).catch(() => new Set<number>());
-
-    const pages: ExtractedPage[] = texts.map((t, i) => ({ pageNumber: i + 1, text: t, method: "text" }));
-    const needsVision = pages.filter((p) => p.text.trim().length < MIN_TEXT_CHARS || imagePages.has(p.pageNumber));
-    if (needsVision.length === 0) return pages;
-
-    if (!visionConfigured()) {
-      warnings.push(`${needsVision.length} page(s) are scanned or contain images but the vision model is not configured; only their text layer was indexed.`);
-      return pages;
+/**
+ * Reads one page with reader A and, independently, reader B.
+ * mode "both": B always runs; "ifRows": B runs only when A found transaction rows.
+ * A failure of B is recorded and the page continues with one reader.
+ */
+async function readStatementPage(src: PageSource, page: number, pass: Pass, mode: "both" | "ifRows", stats: ReadStats, hint = ""): Promise<PageRead> {
+  const strips = await src.strips(page, pass);
+  const readB = async (): Promise<TxnRow[] | null> => {
+    try {
+      const reads = await Promise.all(strips.map((s) => readStripRowsSecond(s.img, s.mime, s.label, hint)));
+      stats.secondUsed = true;
+      return joinStripRows(reads.map((rows) => rows.map(cleanRow).filter((x): x is TxnRow => x !== null)));
+    } catch (err) {
+      stats.secondFailed++;
+      stats.secondError ||= visionErrorReason(err);
+      return null;
     }
-    const queue = needsVision.slice(0, MAX_VISION_PAGES);
-    if (needsVision.length > queue.length) warnings.push(`Vision reading was limited to ${MAX_VISION_PAGES} pages; ${needsVision.length - queue.length} page(s) used only their text layer.`);
+  };
+  const useB = secondReaderConfigured();
+  const early = useB && mode === "both" ? readB() : null;
+  const reads = await Promise.all(strips.map((s) => readPageStrip(s.img, s.mime, s.label, hint)));
+  const a = toScanRead(reads);
+  stats.visionPages++;
+  const b = early ? await early : useB && a.rows.length ? await readB() : null;
+  return { text: a.text, a: a.rows, b };
+}
 
-    let failed = 0;
-    let firstError = "";
+/* ───────────────────────── Putting a statement together ───────────────────────── */
+
+/** `code`: rows read by code; `a`/`b`: the two readers' rows; `known`: the page's rows before a hinted re-read. */
+type PageEntry = { code?: TxnRow[]; a?: TxnRow[]; b?: TxnRow[] | null; known?: TxnRow[] };
+type Assembled = { rows: ReadRow[]; recovered: number; conflicts: number };
+
+const REREAD_FLAG = "Found only on a second, closer reading of this page";
+const sameFigures = (x: TxnRow, y: TxnRow) =>
+  x.kind === y.kind && x.balance === y.balance && ((x.debit === y.debit && x.credit === y.credit) || (x.debit === y.credit && x.credit === y.debit));
+
+/**
+ * All pages' rows in statement order. Pages read by two readers are merged one after another,
+ * each starting from the balance the previous page ended on, so the balance decides between readings.
+ */
+function assemble(entries: Map<number, PageEntry>, reversed = false): Assembled {
+  const order = [...entries.keys()].sort((x, y) => (reversed ? y - x : x - y));
+  const flip = <T,>(list: T[]) => (reversed ? [...list].reverse() : list);
+  const out: Assembled = { rows: [], recovered: 0, conflicts: 0 };
+  let prev: number | null = null;
+  for (const page of order) {
+    const e = entries.get(page)!;
+    let rows: ReadRow[];
+    if (e.a) {
+      const m = mergeReaders(flip(e.a), e.b ? flip(e.b) : null, prev, page);
+      rows = m.rows;
+      out.recovered += m.recovered;
+      out.conflicts += m.conflicts;
+    } else {
+      rows = flip(e.code ?? []).map((r) => ({ ...r, page, reader: "code" as const, flag: null }));
+    }
+    if (e.known?.length) {
+      for (const r of rows) {
+        if (r.kind !== "txn" || e.known.some((k) => sameFigures(k, r))) continue;
+        r.reader = "reread";
+        r.flag = r.flag ? `${REREAD_FLAG}; ${r.flag}` : REREAD_FLAG;
+      }
+    }
+    out.rows.push(...rows);
+    prev = countBreaks(prev, rows).end;
+  }
+  return out;
+}
+
+/** Statement order: oldest first, unless reading the pages backwards makes the balance agree far better. */
+function assembleBest(entries: Map<number, PageEntry>): Assembled & { chain: ChainResult; reversed: boolean } {
+  const forward = assemble(entries);
+  const chain = checkChain(forward.rows);
+  const balanced = forward.rows.filter((r) => r.kind === "txn" && r.balance != null).length;
+  if (balanced >= 3 && chain.breaks.length > Math.max(1, balanced * 0.3)) {
+    const back = assemble(entries, true);
+    const backChain = checkChain(back.rows);
+    if (backChain.breaks.length * 2 < chain.breaks.length) return { ...back, chain: backChain, reversed: true };
+  }
+  return { ...forward, chain, reversed: false };
+}
+
+const money2 = (n: number) => n.toFixed(2);
+
+/** Pages to read again for the gaps in the chain, each with what to tell the readers. */
+function rereadPlan(chain: ChainResult, totalPages: number): Map<number, string[]> {
+  const plan = new Map<number, string[]>();
+  const add = (page: number, line?: string) => {
+    if (page < 1 || page > totalPages) return;
+    const lines = plan.get(page) ?? [];
+    if (line && lines.length < 5) lines.push(line);
+    plan.set(page, lines);
+  };
+  for (const b of chain.breaks) {
+    if (b.kind === "printed_total") continue;
+    const at = chain.rows[b.index];
+    const side = b.gap > 0 ? "credits (deposits)" : "debits (withdrawals)";
+    const amount = money2(Math.abs(b.gap));
+    const where = at ? `the row dated ${at.date || "(no date)"} with printed balance ${money2(b.printed)}` : `the row with printed balance ${money2(b.printed)}`;
+    add(b.page, `Just before ${where}, the rows read give a balance of ${money2(b.expected)}: ${side} of ${amount} are unaccounted for. A row may have been missed just above it, or an amount or balance misread.`);
+    // A gap at the first row of a page may sit at the foot of the page before, or on a page read as having no rows.
+    const firstOfPage = !chain.rows.slice(0, b.index).some((r) => r.page === b.page && r.kind === "txn");
+    if (!firstOfPage) continue;
+    const before = [...chain.rows.slice(0, b.index)].reverse().find((r) => r.page !== b.page);
+    if (!before) continue;
+    add(before.page, `The next page starts from a balance of ${money2(b.printed)} but the rows read on this page end at ${money2(b.expected)}: ${side} of ${amount} are unaccounted for at the foot of this page.`);
+    const lo = Math.min(before.page, b.page);
+    const hi = Math.max(before.page, b.page);
+    if (hi - lo - 1 <= 4) for (let p = lo + 1; p < hi; p++) add(p);
+  }
+  return plan;
+}
+
+function hintText(lines: string[]): string {
+  if (!lines.length) return "This page lies between two statement pages whose balances do not connect. If it carries transaction rows, read every one of them.";
+  return [
+    "An earlier reading of this page did not agree with the printed running balance:",
+    ...lines.map((l) => `- ${l}`),
+    "Read every printed row again, digit by digit. Report only rows that are actually printed on the page. If no further row is printed, do not add one.",
+  ].join("\n");
+}
+
+/**
+ * Merges the pages, repairs gaps by one hinted re-read of each page concerned (kept only when it
+ * leaves fewer gaps), and runs the final check. Returns null when the document has no statement rows.
+ */
+async function buildStatement(entries: Map<number, PageEntry>, src: PageSource | null, stats: ReadStats, totalPages: number, onProgress: ProgressFn = () => {}): Promise<StatementResult | null> {
+  let best = assembleBest(entries);
+  if (!best.rows.some((r) => r.kind === "txn")) return null;
+  const notes: string[] = [];
+  if (src && visionConfigured() && best.chain.breaks.length) {
+    const plan = rereadPlan(best.chain, totalPages);
+    const pages = [...plan.keys()].sort((x, y) => x - y);
+    const queue = pages.slice(0, MAX_REREAD_PAGES);
+    if (pages.length > queue.length) notes.push(`${pages.length - queue.length} more page(s) with gaps were not read a second time (limit of ${MAX_REREAD_PAGES} pages per document).`);
+    const reads = new Map<number, PageRead>();
     let next = 0;
-    const scans: { page: ExtractedPage; scan: ScanRead }[] = [];
+    if (queue.length) onProgress(`Re-reading ${queue.length} page(s) where the balance does not agree`);
     const worker = async () => {
       while (next < queue.length) {
         const page = queue[next++]!;
-        const scanned = page.text.trim().length < MIN_TEXT_CHARS;
         try {
-          if (scanned) {
-            const scan = await readScannedPageChecked(pdfPath, dir, page.pageNumber);
-            if (scan.text || scan.rows.length) scans.push({ page, scan });
-            continue;
-          }
-          const img = await renderPage(pdfPath, dir, page.pageNumber);
-          const out = await readPageImage(img, "image/png", "visual");
-          if (out) {
-            page.text = `${page.text}\n\n[Visual content on this page]\n${out}`;
-            page.method = "mixed";
-          }
-        } catch (err) {
-          failed++;
-          firstError ||= visionErrorReason(err);
+          reads.set(page, await readStatementPage(src, page, SCAN_PASSES[1]!, "both", stats, hintText(plan.get(page)!)));
+        } catch {
+          // The first reading of this page stands.
         }
       }
     };
     await Promise.all(Array.from({ length: VISION_CONCURRENCY }, worker));
-    finishScans(scans);
-    const review = scans.reduce((n, s) => n + reviewCount(s.scan.rows), 0);
-    if (review) warnings.push(`${review} transaction row(s) read from scanned pages do not agree with the printed running balance; they are flagged "check original" in the extracted text.`);
-    if (failed) warnings.push(`Vision reading failed on ${failed} page(s) (${firstError}); their text layer (if any) was indexed.`);
-    return pages;
+    let repaired = 0;
+    for (const page of queue) {
+      const read = reads.get(page);
+      if (!read || (!read.a.length && !read.b?.length)) continue;
+      const before = best.rows.filter((r) => r.page === page);
+      const trial = new Map(entries);
+      // Rows on a page that had none before are an ordinary reading; on a page that had rows, new ones are marked.
+      trial.set(page, { a: read.a, b: read.b, known: before.length ? before : undefined });
+      const candidate = assembleBest(trial);
+      if (candidate.chain.breaks.length < best.chain.breaks.length) {
+        repaired += best.chain.breaks.length - candidate.chain.breaks.length;
+        entries.set(page, trial.get(page)!);
+        best = candidate;
+      }
+    }
+    if (repaired) notes.push(`${repaired} gap(s) in the running balance were closed by reading the page a second time; rows found only then are marked for checking.`);
+  }
+  if (best.reversed) notes.push("This statement lists the newest entry first; rows were put in date order (oldest first) for the balance check.");
+  if (best.recovered) notes.push(`${best.recovered} row(s) missed by one reader were recovered from the other reader and confirmed by the running balance.`);
+  const usedVision = [...entries.values()].some((e) => e.a);
+  const usedCode = [...entries.values()].some((e) => e.code?.length);
+  if (usedVision && !secondReaderConfigured()) notes.push("The second reader is not configured, so scanned pages were read by one reader only. A row that reader missed shows up as a gap, but cannot be recovered automatically.");
+  if (stats.secondFailed) notes.push(`The second reader failed on ${stats.secondFailed} page(s) (${stats.secondError}); those pages were read by one reader only.`);
+  const readers = [...(usedCode ? ["code"] : []), ...(usedVision ? [READER_A_MODEL] : []), ...(stats.secondUsed ? [READER_B_MODEL] : [])];
+  return finalizeStatement(best.rows, { readers, warnings: notes, keepOrder: true });
+}
+
+async function pdfPages(pdf: Buffer, warnings: string[], category: string, onProgress: ProgressFn): Promise<{ pages: ExtractedPage[]; statement: StatementResult | null }> {
+  if (!(await hasBinary("pdftotext"))) throw new Error("PDF tools (poppler-utils) are not installed on the server.");
+  const isStatement = category === STATEMENT_CATEGORY;
+  return withTmp(async (dir) => {
+    const pdfPath = path.join(dir, "input.pdf");
+    await fs.writeFile(pdfPath, pdf);
+    let stdout: string;
+    try {
+      ({ stdout } = await run("pdftotext", ["-layout", "-enc", "UTF-8", pdfPath, "-"], { maxBuffer: 512 * 1024 * 1024, timeout: 300_000 }));
+    } catch (err) {
+      if (/incorrect password/i.test(String((err as { stderr?: string })?.stderr ?? err))) {
+        throw new Error("This PDF is password-protected. Open it with its password, save or print it as a new PDF without a password, and upload that file.");
+      }
+      throw err;
+    }
+    // pdftotext separates pages with form feeds; the last element after the final \f is empty.
+    const texts = stdout.split("\f");
+    if (texts.length > 1 && texts[texts.length - 1]!.trim() === "") texts.pop();
+    const imagePages = await pagesWithImages(pdfPath).catch(() => new Set<number>());
+    const pages: ExtractedPage[] = texts.map((t, i) => ({ pageNumber: i + 1, text: t, method: "text" }));
+    const isScanned = (p: ExtractedPage) => p.text.trim().length < MIN_TEXT_CHARS;
+
+    // Pages with a text layer laid out as a statement table are read by code, with no AI involved.
+    const entries = new Map<number, PageEntry>();
+    const code = await readPdfStatement(pdfPath).catch(() => ({ rows: [] as ReadRow[], pagesWithRows: new Set<number>() }));
+    if (looksLikeStatement(code.rows, isStatement)) {
+      for (const r of code.rows) {
+        const e = entries.get(r.page) ?? { code: [] };
+        e.code!.push(r);
+        entries.set(r.page, e);
+      }
+    }
+    const scanned = pages.filter(isScanned);
+    // A document filed as a bank statement whose text layer the code reader could not follow is read like a scan.
+    const forced = isStatement && entries.size === 0 ? pages.filter((p) => !isScanned(p)) : [];
+    const visual = pages.filter((p) => !isScanned(p) && imagePages.has(p.pageNumber) && !entries.has(p.pageNumber) && !forced.includes(p));
+    const needsVision = [...scanned, ...forced, ...visual].sort((a, b) => a.pageNumber - b.pageNumber);
+    const stats = newStats();
+    const src = pdfSource(pdfPath, dir);
+
+    if (needsVision.length && !visionConfigured()) {
+      warnings.push(`${needsVision.length} page(s) are scanned or contain images but the vision model is not configured; only their text layer was indexed.`);
+    } else if (needsVision.length) {
+      const queue = needsVision.slice(0, MAX_VISION_PAGES);
+      if (needsVision.length > queue.length) warnings.push(`Vision reading was limited to ${MAX_VISION_PAGES} pages; ${needsVision.length - queue.length} page(s) used only their text layer.`);
+      let failed = 0;
+      let firstError = "";
+      let next = 0;
+      let done = 0;
+      onProgress(`Reading ${queue.length} scanned page(s)`);
+      const worker = async () => {
+        while (next < queue.length) {
+          const page = queue[next++]!;
+          try {
+            if (visual.includes(page)) {
+              const img = await renderPage(pdfPath, dir, page.pageNumber);
+              const out = await readPageImage(img, "image/png", "visual");
+              if (out) {
+                page.text = `${page.text}\n\n[Visual content on this page]\n${out}`;
+                page.method = "mixed";
+              }
+              continue;
+            }
+            const read = await readStatementPage(src, page.pageNumber, SCAN_PASSES[0]!, isStatement ? "both" : "ifRows", stats);
+            if (isScanned(page)) {
+              page.text = read.text;
+              page.method = "vision";
+            } else {
+              page.method = "mixed";
+            }
+            if (read.a.length || read.b?.length) entries.set(page.pageNumber, { a: read.a, b: read.b });
+          } catch (err) {
+            failed++;
+            firstError ||= visionErrorReason(err);
+          }
+          onProgress(`Read ${++done} of ${queue.length} pages`);
+        }
+      };
+      await Promise.all(Array.from({ length: VISION_CONCURRENCY }, worker));
+      if (failed) warnings.push(`Vision reading failed on ${failed} page(s) (${firstError}); their text layer (if any) was indexed.`);
+    }
+
+    const statement = await buildStatement(entries, src, stats, pages.length, onProgress);
+    if (statement) {
+      for (const p of pages) {
+        const own = statement.rows.filter((r) => r.page === p.pageNumber);
+        if (!own.length) continue;
+        p.text = [p.text.trim(), renderCheckedRows(asRender(own))].filter(Boolean).join("\n\n");
+        if (p.method === "text" && own.some((r) => r.reader !== "code")) p.method = "mixed";
+      }
+    }
+    return { pages, statement };
   });
 }
 
 /** Short, user-facing reason for a vision API failure (never includes the key itself). */
 function visionErrorReason(err: unknown): string {
   const status = (err as { status?: number })?.status;
-  if (status === 401) return "the OpenAI API key was rejected — update OPENAI_API_KEY";
-  if (status === 429) return "OpenAI rate limit or quota exceeded";
-  if (status === 404) return "the vision model is not available for this API key";
+  if (status === 401 || status === 403) return "the AI service rejected the key";
+  if (status === 429) return "the AI service was busy (rate limit) and kept refusing after several retries";
+  if (status === 404) return "the reading model is not available";
   return err instanceof Error ? err.message.slice(0, 160) : "unknown error";
 }

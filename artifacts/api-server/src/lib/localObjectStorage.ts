@@ -1,5 +1,5 @@
 import { createReadStream } from 'fs';
-import { mkdir, readFile, stat, writeFile } from 'fs/promises';
+import { mkdir, readFile, stat, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 
 /**
@@ -38,8 +38,12 @@ export class LocalFile {
     return [await readFile(this.filePath)];
   }
 
-  createReadStream() {
-    return createReadStream(this.filePath);
+  createReadStream(opts?: { start?: number; end?: number }) {
+    return createReadStream(this.filePath, opts);
+  }
+
+  async delete(): Promise<void> {
+    await Promise.all([unlink(this.filePath).catch(() => {}), unlink(`${this.filePath}.json`).catch(() => {})]);
   }
 
   async getMetadata(): Promise<[{ contentType?: string; size?: number }]> {

@@ -1,7 +1,9 @@
 // Downloads an API file from inside the page so the request carries the
 // signed-in session (a link opened in a new tab may not, e.g. in an embedded preview).
-export async function downloadFile(url: string): Promise<void> {
-  const res = await fetch(url, { credentials: "include" });
+export async function downloadFile(url: string, post?: unknown): Promise<void> {
+  const res = await fetch(url, post === undefined
+    ? { credentials: "include" }
+    : { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(post) });
   if (!res.ok) {
     let msg = `Download failed (${res.status})`;
     try { msg = (await res.json()).error ?? msg; } catch { /* not JSON */ }

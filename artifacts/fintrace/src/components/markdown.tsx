@@ -30,14 +30,34 @@ function MdTable({ lines }: { lines: string[] }) {
   );
 }
 
+/** A boxed summary under a list item, styled like the judgment summary on the home-page feed. */
+function NoteBox({ notes }: { notes: string[] }) {
+  return (
+    <div className="mt-1.5 mb-1 rounded-lg border border-[hsl(var(--teal)/0.35)] bg-[hsl(var(--teal)/0.06)] px-3 py-2 space-y-1 text-[13px] leading-snug text-foreground" data-testid="judgment-summary">
+      {notes.filter((n) => n.trim()).map((n, i) => (
+        <p key={i} className="text-foreground">{inline(n)}</p>
+      ))}
+    </div>
+  );
+}
+
 export function Markdown({ content }: { content: string }) {
   const lines = content.split("\n");
   const out: ReactNode[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
+  let list: { ordered: boolean; items: { text: string; notes: string[] }[] } | null = null;
   const flush = () => {
     if (!list) return;
     const Tag = list.ordered ? "ol" : "ul";
-    out.push(<Tag key={out.length} className={list.ordered ? "list-decimal pl-5 space-y-1" : "list-disc pl-5 space-y-1"}>{list.items.map((t, i) => <li key={i}>{inline(t)}</li>)}</Tag>);
+    out.push(
+      <Tag key={out.length} className={list.ordered ? "list-decimal pl-5 space-y-1" : "list-disc pl-5 space-y-1"}>
+        {list.items.map((t, i) => (
+          <li key={i}>
+            {inline(t.text)}
+            {t.notes.length > 0 && <NoteBox notes={t.notes} />}
+          </li>
+        ))}
+      </Tag>,
+    );
     list = null;
   };
   for (let i = 0; i < lines.length; i++) {
@@ -50,12 +70,25 @@ export function Markdown({ content }: { content: string }) {
       out.push(<MdTable key={out.length} lines={block} />);
       continue;
     }
+    // "  > ..." lines under a list item (e.g. a judgment's outcome, issue and holding) belong to that item.
+    const note = line.match(/^\s*>\s?(.*)/);
+    if (note) {
+      const last = list?.items[list.items.length - 1];
+      if (last) last.notes.push(note[1]!);
+      else {
+        const block: string[] = [];
+        while (i < lines.length && /^\s*>/.test(lines[i]!)) block.push(lines[i++]!.replace(/^\s*>\s?/, ""));
+        i--;
+        out.push(<NoteBox key={out.length} notes={block} />);
+      }
+      continue;
+    }
     const ul = line.match(/^\s*[-*]\s+(.*)/);
     const ol = line.match(/^\s*\d+[.)]\s+(.*)/);
     if (ul || ol) {
       const ordered = !!ol;
       if (!list || list.ordered !== ordered) { flush(); list = { ordered, items: [] }; }
-      list.items.push((ul ?? ol)![1]);
+      list.items.push({ text: (ul ?? ol)![1]!, notes: [] });
       continue;
     }
     flush();

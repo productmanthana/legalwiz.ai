@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Pencil, Search, ShieldCheck, Scale } from "lucide-react";
+import { Plus, Pencil, Search, ShieldCheck, Scale, BookMarked } from "lucide-react";
 import {
   useListLegalReferences, useCreateLegalReference, useUpdateLegalReference, useVerifyLegalReference, getListLegalReferencesQueryKey,
   type LegalReference, type LegalReferenceInput, type LegalVerificationInputVerificationStatus,
@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { PageHeader, LoadingRows, ErrorState, EmptyState, Panel, useInvalidate, Notice, nativeSelect, Field } from "@/components/common";
+import { LoadingRows, ErrorState, EmptyState, Panel, useInvalidate, nativeSelect, Field } from "@/components/common";
 import { EntityFormDialog, type FieldDef } from "@/components/entity-form";
 import { LegalCard } from "@/components/legal-card";
 import { LegalOnlineResults } from "@/components/legal-online-results";
 import { KanoonUsage } from "@/components/kanoon-usage";
 import { LEGAL_CATEGORIES, human, errMsg, opts } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
 const FIELDS: FieldDef[] = [
   { name: "title", label: "Title", required: true, full: true },
@@ -29,38 +30,79 @@ const FIELDS: FieldDef[] = [
 ];
 
 export default function Legal() {
-  const [s, setS] = useState(""); const [cat, setCat] = useState(""); const [st, setSt] = useState(""); const [vs, setVs] = useState("");
-  const q = useListLegalReferences({ search: s || undefined, category: cat || undefined, sourceType: st || undefined, verificationStatus: vs || undefined });
+  const [tab, setTab] = useState<"search" | "saved">("search");
+  const [s, setS] = useState("");
+  const [libSearch, setLibSearch] = useState("");
+  const [cat, setCat] = useState(""); const [st, setSt] = useState(""); const [vs, setVs] = useState("");
+  const q = useListLegalReferences({
+    search: tab === "saved" ? (libSearch || undefined) : undefined,
+    category: tab === "saved" ? (cat || undefined) : undefined,
+    sourceType: tab === "saved" ? (st || undefined) : undefined,
+    verificationStatus: tab === "saved" ? (vs || undefined) : undefined,
+  });
   const cr = useCreateLegalReference(); const up = useUpdateLegalReference(); const ver = useVerifyLegalReference();
   const inv = useInvalidate(); const { toast } = useToast();
   const [form, setForm] = useState<{ open: boolean; edit?: LegalReference }>({ open: false });
   const [vf, setVf] = useState<LegalReference | null>(null); const [vStatus, setVStatus] = useState<LegalVerificationInputVerificationStatus>("verified"); const [vNote, setVNote] = useState("");
   const refresh = () => inv(getListLegalReferencesQueryKey());
   const fail = (e: unknown) => toast({ title: "Failed", description: errMsg(e), variant: "destructive" });
+  const savedCount = q.data?.length ?? 0;
 
   return (
     <div>
-      <PageHeader eyebrow="Shared library" title="Legal references" description="Judgments, statutes and circulars on disproportionate assets and income tax scrutiny. Verification is recorded per reference."
-        actions={<Button onClick={() => setForm({ open: true })} data-testid="button-add-reference"><Plus />Add reference</Button>} />
-      <div className="flex flex-wrap gap-2 mb-4">
-        <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8" placeholder="Search title, citation, principle" value={s} onChange={(e) => setS(e.target.value)} data-testid="input-search-legal" /></div>
-        <select className={nativeSelect} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{LEGAL_CATEGORIES.map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
-        <select className={nativeSelect} value={st} onChange={(e) => setSt(e.target.value)}><option value="">All sources</option>{["judgment", "statute", "circular", "rule", "notification"].map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
-        <select className={nativeSelect} value={vs} onChange={(e) => setVs(e.target.value)} data-testid="filter-verification"><option value="">Any verification</option>{["verified", "unverified", "disputed"].map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Legal references</h1>
+          <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setTab("search")}
+              className={cn("inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-medium transition-colors", tab === "search" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}
+              data-testid="tab-judgment-search"
+            >
+              <Scale className="h-3.5 w-3.5" />Judgment search
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("saved")}
+              className={cn("inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-medium transition-colors", tab === "saved" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}
+              data-testid="tab-saved-library"
+            >
+              <BookMarked className="h-3.5 w-3.5" />Saved library{savedCount > 0 ? ` (${savedCount})` : ""}
+            </button>
+          </div>
+        </div>
+        <Button size="sm" onClick={() => setForm({ open: true })} data-testid="button-add-reference"><Plus />Add reference</Button>
       </div>
+
       <KanoonUsage />
-      <div className="mb-4"><Notice tone="brass">Unverified — not legal authority. Unverified entries are research leads only. Check each against the official reporter before citing it in a response.</Notice></div>
-      {q.isLoading ? <LoadingRows /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !q.data?.length ? (
-        <Panel><EmptyState icon={<Scale className="h-6 w-6" />} title="No references found" body="Adjust the filters or add a reference." /></Panel>
+
+      {tab === "search" ? (
+        <LegalOnlineResults query={s} onQueryChange={setS} onAdded={refresh} />
       ) : (
-        <div className="grid lg:grid-cols-2 gap-4 stagger">{q.data.map((r) => (
-          <LegalCard key={r.id} r={r} actions={<>
-            <Button size="icon" variant="ghost" className="h-7 w-7" title="Record verification" onClick={() => { setVf(r); setVStatus("verified"); setVNote(""); }} data-testid={`button-verify-${r.id}`}><ShieldCheck /></Button>
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setForm({ open: true, edit: r })} data-testid={`button-edit-reference-${r.id}`}><Pencil /></Button>
-          </>} />
-        ))}</div>
+        <>
+          <div className="flex flex-wrap gap-2 mb-4">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input className="pl-8" placeholder="Filter saved title, citation, principle" value={libSearch} onChange={(e) => setLibSearch(e.target.value)} data-testid="input-search-saved" />
+            </div>
+            <select className={nativeSelect} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{LEGAL_CATEGORIES.map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
+            <select className={nativeSelect} value={st} onChange={(e) => setSt(e.target.value)}><option value="">All sources</option>{["judgment", "statute", "circular", "rule", "notification"].map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
+            <select className={nativeSelect} value={vs} onChange={(e) => setVs(e.target.value)} data-testid="filter-verification"><option value="">Any verification</option>{["verified", "unverified", "disputed"].map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
+          </div>
+          {q.isLoading ? <LoadingRows /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !q.data?.length ? (
+            <Panel><EmptyState icon={<BookMarked className="h-6 w-6" />} title="No saved references yet" body="Search judgments and click Add to library, or add a reference manually." /></Panel>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 stagger">{q.data.map((r) => (
+              <LegalCard key={r.id} r={r} actions={<>
+                <Button size="icon" variant="ghost" className="h-7 w-7" title="Record verification" onClick={() => { setVf(r); setVStatus("verified"); setVNote(""); }} data-testid={`button-verify-${r.id}`}><ShieldCheck /></Button>
+                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setForm({ open: true, edit: r })} data-testid={`button-edit-reference-${r.id}`}><Pencil /></Button>
+              </>} />
+            ))}</div>
+          )}
+        </>
       )}
-      <LegalOnlineResults query={s} onAdded={refresh} />
+
       <EntityFormDialog open={form.open} onOpenChange={(o) => setForm({ open: o, edit: form.edit })} title={form.edit ? "Edit reference" : "Add legal reference"} wide fields={FIELDS}
         description="New references start as unverified."
         initial={form.edit ? { ...(form.edit as unknown as Record<string, unknown>), categories: form.edit.categories.join(", ") } : { sourceType: "judgment", bindingStatus: "not_assessed" }} pending={cr.isPending || up.isPending}

@@ -130,7 +130,7 @@ export function CaseWatchPanel({ caseId, canEdit }: { caseId: number; canEdit: b
         {!data.configured && <div className="mb-3"><Notice tone="brass">Indian Kanoon is not configured on this workspace, so watches cannot run.</Notice></div>}
 
         {canEdit && (
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto] mb-4 items-end">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto_auto] mb-4 items-end">
             <Field label="Legal issues to watch"><Input placeholder="e.g. disproportionate assets known sources of income pension" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="input-watch-query" /></Field>
             <Field label="Court or tribunal">
               <select className={nativeSelect} value={doctypes} onChange={(e) => setDoctypes(e.target.value)} data-testid="select-watch-doctypes">

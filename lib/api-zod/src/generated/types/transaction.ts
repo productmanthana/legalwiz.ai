@@ -51,4 +51,14 @@ export interface Transaction {
   documentIds: number[];
   /** True when a user corrected imported values; originals preserved in history */
   isEdited: boolean;
+  /**
+     * Statement document this entry was read from
+     * @nullable
+     */
+  sourceDocumentId?: number | null;
+  /**
+     * Page of that document
+     * @nullable
+     */
+  sourcePage?: number | null;
 }

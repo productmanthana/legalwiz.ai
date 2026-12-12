@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { FileText, Upload, Loader2, Download, Archive, Pencil, Search, Copy, Layers, X } from "lucide-react";
+import { FileText, Upload, Loader2, Download, Trash2, Pencil, Search, Copy, Layers, X, ListChecks } from "lucide-react";
+import { Link } from "wouter";
 import {
   useListDocuments, useCreateDocument, useUpdateDocument, useArchiveDocument, useRequestUploadUrl, getListDocumentsQueryKey, getGetCaseSummaryQueryKey,
   type Case, type Document, type DocumentInputCategory,
@@ -14,6 +15,7 @@ import { DOC_CATEGORIES, fdatetime, human, n, errMsg, opts } from "@/lib/format"
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { DocumentIndexTag, ReindexButton, isIndexing } from "@/components/document-index-status";
+import { StatementTag, statementPath } from "@/components/statement-tally";
 
 async function sha256(file: File) {
   const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -36,7 +38,8 @@ function UploadDialog({ caseId, open, onOpenChange, prev }: { caseId: number; op
     const hash = await sha256(file);
     const contentType = file.type || "application/octet-stream";
     const { uploadURL, objectPath } = await reqUrl.mutateAsync({ data: { name: file.name, size: file.size, contentType } });
-    const put = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType }, credentials: "include" });
+    // Cookies go to this app's own server only: the storage service refuses an upload that carries them.
+    const put = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": contentType }, credentials: "same-origin" });
     if (!put.ok) throw new Error(`Upload failed (${put.status})`);
     return create.mutateAsync({ caseId, data: { name: file.name, category: cat as DocumentInputCategory, description: desc || null, objectPath, sha256: hash, sizeBytes: file.size, contentType, financialYear: fy || null, previousVersionId: prev?.id ?? null } });
   };
@@ -133,7 +136,7 @@ export function DocumentsBody({ c }: { c: Case }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="font-display text-xl">Document vault</h2><p className="text-xs text-muted-foreground">Statements, returns, deeds and notices, versioned and hashed.</p></div>
+        <div><h2 className="font-display text-xl">Document vault</h2><p className="text-xs text-muted-foreground">Statements, returns, deeds and notices, versioned and hashed. Bank statements are read row by row and checked against their own running balance.</p></div>
         <div className="flex flex-wrap gap-2">
           <div className="relative"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8 w-52" placeholder="Search" value={s} onChange={(e) => setS(e.target.value)} data-testid="input-search-documents" /></div>
           <select className={nativeSelect} value={cat} onChange={(e) => setCat(e.target.value)} data-testid="filter-document-category"><option value="">All categories</option>{DOC_CATEGORIES.map((x) => <option key={x} value={x}>{human(x)}</option>)}</select>
@@ -149,7 +152,7 @@ export function DocumentsBody({ c }: { c: Case }) {
             <tbody className="stagger">{q.data.map((d) => (
               <tr key={d.id} className={cn(d.isArchived && "opacity-55")} data-testid={`row-document-${d.id}`}>
                 <td className="max-w-[300px]"><div className="flex items-center gap-1.5"><FileText className="h-4 w-4 text-[hsl(var(--teal))] shrink-0" /><span className="truncate font-medium">{d.name}</span></div>
-                  <div className="flex gap-1 mt-0.5">{d.version > 1 && <Tag tone="navy"><Layers className="h-3 w-3" />v{d.version}</Tag>}{d.isDuplicate && <Tag tone="brass"><Copy className="h-3 w-3" />Duplicate</Tag>}{d.isArchived && <Tag>Archived</Tag>}{!!d.transactionIds.length && <Tag tone="teal">{d.transactionIds.length} txns</Tag>}<DocumentIndexTag d={d} /></div>
+                  <div className="flex flex-wrap gap-1 mt-0.5">{d.version > 1 && <Tag tone="navy"><Layers className="h-3 w-3" />v{d.version}</Tag>}{d.isDuplicate && <Tag tone="brass"><Copy className="h-3 w-3" />Duplicate</Tag>}{d.isArchived && <Tag>Archived</Tag>}{!!d.transactionIds.length && <Tag tone="teal">{d.transactionIds.length} txns</Tag>}<DocumentIndexTag d={d} />{d.statement && <StatementTag caseId={caseId} documentId={d.id} s={d.statement} />}</div>
                   {d.description && <div className="text-[11px] text-muted-foreground truncate">{d.description}</div>}</td>
                 <td>{human(d.category)}</td><td className="num">{d.financialYear ?? "—"}</td>
                 <td className="text-right num">{(d.sizeBytes / 1024).toFixed(1)} KB</td>
@@ -157,12 +160,13 @@ export function DocumentsBody({ c }: { c: Case }) {
                 <td className="text-xs">{fdatetime(d.createdAt)}<div className="text-[10.5px] text-muted-foreground">{d.uploadedBy}</div></td>
                 <td className="text-right"><div className="flex justify-end gap-0.5">
                   <a href={`${import.meta.env.BASE_URL}api/storage${d.objectPath}`} target="_blank" rel="noreferrer" className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted" title="Download" data-testid={`link-download-${d.id}`}><Download className="h-4 w-4" /></a>
+                  {d.statement && !d.isArchived && <Link href={statementPath(caseId, d.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted" title="Check the statement rows against the pages" data-testid={`link-statement-${d.id}`}><ListChecks className="h-4 w-4" /></Link>}
                   {a.canEdit && !d.isArchived && <>
                     <Button size="icon" variant="ghost" title="Upload new version" onClick={() => setUp({ open: true, prev: d })} data-testid={`button-version-${d.id}`}><Layers /></Button>
                     <Button size="icon" variant="ghost" onClick={() => setEdit(d)} data-testid={`button-edit-document-${d.id}`}><Pencil /></Button>
-                    {d.indexStatus !== "not_indexed" && <ReindexButton d={d} caseId={caseId} />}
-                    <ConfirmButton title="Archive document?" description="Archived documents stay in the audit record but are hidden from reports." confirmLabel="Archive" onConfirm={() => arc.mutate({ documentId: d.id }, { onSuccess: () => inv(getListDocumentsQueryKey(caseId)), onError: fail })} trigger={<Button size="icon" variant="ghost" data-testid={`button-archive-${d.id}`}><Archive /></Button>} />
+                    {(d.indexStatus !== "not_indexed" || d.category === "bank_statement") && <ReindexButton d={d} caseId={caseId} />}
                   </>}
+                  {a.canEdit && <ConfirmButton title="Delete document permanently?" description="The file, its pages, search text, statement rows and any account rows taken from it are deleted for good, including earlier versions. This cannot be undone." confirmLabel="Delete permanently" onConfirm={() => arc.mutate({ documentId: d.id }, { onSuccess: () => inv([]), onError: fail })} trigger={<Button size="icon" variant="ghost" title="Delete permanently" data-testid={`button-archive-${d.id}`}><Trash2 /></Button>}  />}
                 </div></td>
               </tr>
             ))}</tbody>

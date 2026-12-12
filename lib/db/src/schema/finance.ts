@@ -84,6 +84,9 @@ export const transactionsTable = pgTable("transactions", {
   familyMemberId: integer("family_member_id"),
   documentIds: jsonb("document_ids").$type<number[]>().notNull().default([]),
   isEdited: boolean("is_edited").notNull().default(false),
+  /** Statement document and page this entry was read from (rows sent from a document). */
+  sourceDocumentId: integer("source_document_id"),
+  sourcePage: integer("source_page"),
   dedupeKey: text("dedupe_key").notNull(),
 }, (t) => [index("txn_case_idx").on(t.caseId), index("txn_account_idx").on(t.bankAccountId), index("txn_dedupe_idx").on(t.bankAccountId, t.dedupeKey)]);
 
@@ -184,3 +187,87 @@ export const taxDeclarationsTable = pgTable("tax_declarations", {
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("tax_decl_case_idx").on(t.caseId)]);
+
+/** One gap in a statement's running balance: where it is and the amount the arithmetic says is unaccounted. */
+export type StatementBreak = {
+  page: number;
+  rowNo: number | null;
+  /** Balance the rows before this point add up to. */
+  expected: number;
+  /** Balance printed on the statement at this point. */
+  printed: number;
+  /** printed − expected: positive = a credit of this amount is unaccounted, negative = a debit. */
+  gap: number;
+  kind: "row" | "between_pages" | "printed_total";
+  note?: string;
+};
+
+/**
+ * Rows read from an uploaded statement document (Excel, CSV, digital or scanned PDF), in statement order.
+ * `rowNo` numbers the transaction rows 1..N within the document and never changes, so "documentId:rowNo" is a stable reference.
+ * Values as first read stay in the orig* columns; corrections need a reason and are audited.
+ */
+export const statementRowsTable = pgTable("statement_rows", {
+  id: serial("id").primaryKey(),
+  caseId: integer("case_id").notNull().references(() => casesTable.id, { onDelete: "cascade" }),
+  documentId: integer("document_id").notNull(),
+  page: integer("page").notNull(),
+  seq: integer("seq").notNull(),
+  rowNo: integer("row_no"),
+  /** txn | brought_forward | carried_forward | total */
+  kind: text("kind").notNull().default("txn"),
+  dateText: text("date_text").notNull().default(""),
+  txnDate: date("txn_date", { mode: "string" }),
+  ref: text("ref").notNull().default(""),
+  particulars: text("particulars").notNull().default(""),
+  debit: money("debit"),
+  credit: money("credit"),
+  balance: money("balance"),
+  /** ok | corrected | review | opening | unchecked | summary */
+  check: text("check").notNull().default("unchecked"),
+  /** code | reader_a | reader_b | both | reread | user */
+  reader: text("reader").notNull().default("code"),
+  /** Why a person should look at this row even when the balance agrees (e.g. only one reader saw it). */
+  flag: text("flag"),
+  isConfirmed: boolean("is_confirmed").notNull().default(false),
+  origDateText: text("orig_date_text").notNull().default(""),
+  origRef: text("orig_ref").notNull().default(""),
+  origParticulars: text("orig_particulars").notNull().default(""),
+  origDebit: money("orig_debit"),
+  origCredit: money("orig_credit"),
+  origBalance: money("orig_balance"),
+  isEdited: boolean("is_edited").notNull().default(false),
+  isAdded: boolean("is_added").notNull().default(false),
+  isRemoved: boolean("is_removed").notNull().default(false),
+  editReason: text("edit_reason"),
+  suggestedCategory: text("suggested_category"),
+  suggestedParty: text("suggested_party"),
+  suggestionReason: text("suggestion_reason"),
+  transactionId: integer("transaction_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("stmt_rows_case_idx").on(t.caseId), index("stmt_rows_doc_idx").on(t.documentId, t.seq)]);
+
+/** Per-document result of checking a statement's rows against its own arithmetic. */
+export const statementTalliesTable = pgTable("statement_tallies", {
+  id: serial("id").primaryKey(),
+  caseId: integer("case_id").notNull().references(() => casesTable.id, { onDelete: "cascade" }),
+  documentId: integer("document_id").notNull().unique(),
+  /** ties | does_not_tie | not_checkable */
+  status: text("status").notNull(),
+  openingBalance: money("opening_balance"),
+  closingBalance: money("closing_balance"),
+  rowCount: integer("row_count").notNull().default(0),
+  totalDebit: money("total_debit").notNull().default(0),
+  totalCredit: money("total_credit").notNull().default(0),
+  printedTotalDebit: money("printed_total_debit"),
+  printedTotalCredit: money("printed_total_credit"),
+  breaks: jsonb("breaks").$type<StatementBreak[]>().notNull().default([]),
+  flaggedRows: integer("flagged_rows").notNull().default(0),
+  editedRows: integer("edited_rows").notNull().default(0),
+  /** How rows were read: e.g. ["code"], ["gpt-5.6-terra", "gemini-4-neon"]. */
+  readers: jsonb("readers").$type<string[]>().notNull().default([]),
+  warnings: jsonb("warnings").$type<string[]>().notNull().default([]),
+  /** Workbooks with several statement sheets: each page (sheet) is checked as its own statement. */
+  separatePages: boolean("separate_pages").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("stmt_tallies_case_idx").on(t.caseId)]);

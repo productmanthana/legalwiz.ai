@@ -165,6 +165,34 @@ export function renderRows(rows: TxnRow[], startNo: number): string {
   return `[Transaction rows — read by vision model and checked against the running balance]\n${TABLE_HEADER}\n|---|---|---|---|---|---|---|---|\n${lines.join("\n")}\n\n${note}`;
 }
 
+/** The marker every row table in page text starts with. */
+export const TABLE_MARKER = "[Transaction rows";
+
+export type RenderRow = Pick<TxnRow, "date" | "ref" | "particulars" | "debit" | "credit" | "balance" | "kind"> & { rowNo: number | null; check: RowCheck | string; flag?: string | null };
+
+/**
+ * Markdown table of one page's rows as stored (each transaction row keeps its own number, so
+ * "documentId:rowNo" always points at the same row), with a one-line result of the balance check.
+ */
+export function renderCheckedRows(rows: RenderRow[]): string {
+  if (!rows.length) return "";
+  const lines = rows.map((r) => {
+    const bal = r.balance == null ? "" : `${Math.abs(r.balance).toFixed(2)}${r.balance < 0 ? " DR" : " CR"}`;
+    const parts = r.kind === "txn" ? r.particulars : `${r.particulars || r.kind.replace("_", " ")} [${r.kind.replace("_", " ")}]`;
+    const label = CHECK_LABEL[r.check as RowCheck] ?? CHECK_LABEL.unchecked;
+    return `| ${r.rowNo ?? ""} | ${cell(r.date)} | ${cell(r.ref)} | ${cell(parts)} | ${money(r.debit)} | ${money(r.credit)} | ${bal} | ${label}${r.flag && r.check !== "review" ? ` — ⚠ check original: ${cell(r.flag)}` : ""} |`;
+  });
+  const txns = rows.filter((r) => r.kind === "txn");
+  const review = txns.filter((r) => r.check === "review").length;
+  const flagged = txns.filter((r) => r.check !== "review" && r.flag).length;
+  const note =
+    `Running-balance check: ${txns.length} transaction row(s); ${txns.filter((r) => r.check === "ok" || r.check === "corrected").length} agree with the printed balance` +
+    (review ? `, ${review} do NOT agree and must be checked against the original` : "") +
+    (flagged ? `, ${flagged} more should be checked against the original` : "") +
+    ".";
+  return `${TABLE_MARKER} — checked against the running balance]\n${TABLE_HEADER}\n|---|---|---|---|---|---|---|---|\n${lines.join("\n")}\n\n${note}`;
+}
+
 /** suggested: amount the running balance implies for a flagged row (when the next row's amount is right). */
 export type StoredRow = TxnRow & { documentId: number; documentName: string; page: number; no: number; isoDate: string | null; suggested?: number };
 
@@ -304,9 +332,15 @@ export function amountOf(keyword: string): number | null {
 }
 
 /** Bank codes that are not a party's name. */
-const CODE_WORDS = new Set(["by", "ey", "to", "inst", "micr", "out", "imps", "impsab", "ubino", "ubin0", "upi", "upiab", "clg", "chq", "cheque", "neft", "rtgs", "cr", "dr", "trf", "ac", "a/c"]);
+const CODE_WORDS = new Set(["by", "ey", "to", "inst", "micr", "out", "imps", "impsab", "impsb", "ubin", "ubino", "ubin0", "upi", "upiab", "clg", "chq", "cheque", "neft", "rtgs", "cr", "dr", "trf", "ac", "a/c"]);
 /** Narrations that carry no party name (cheque clearing, IMPS/UPI codes, bare numbers or references). */
-const isUnnamed = (p: string) => !/\bcash\b/i.test(p) && !p.toLowerCase().split(/[^a-z]+/).some((w) => w.length >= 4 && !CODE_WORDS.has(w));
+const isUnnamed = (p: string) => !/\bcash\b|int\.?\s*pd|interest/i.test(p) && !p.toLowerCase().split(/[^a-z]+/).some((w) => w.length >= 4 && !CODE_WORDS.has(w));
+
+/** Credits taken back the same day: a debit of the same amount and narration on the same date. */
+function sameDayReversals(rows: StoredRow[]): Set<string> {
+  const debits = new Set(rows.filter((d) => d.kind === "txn" && d.debit && d.isoDate).map((d) => `${d.documentId}|${d.isoDate}|${d.debit}|${d.particulars.trim()}`));
+  return new Set(rows.filter((r) => r.kind === "txn" && r.credit && r.isoDate && debits.has(`${r.documentId}|${r.isoDate}|${r.credit}|${r.particulars.trim()}`)).map((r) => `${r.documentId}:${r.no}`));
+}
 
 const monthsBetween = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
 
@@ -336,7 +370,7 @@ export function searchRows(rows: StoredRow[], q: SearchQuery) {
   // similar size — the statement cannot say who paid them, but they may be the same party.
   const related: StoredRow[] = [];
   if (inc.length && matched.length) {
-    const keys = new Set(matched.map((r) => `${r.documentId}:${r.no}`));
+    const keys = new Set([...matched.map((r) => `${r.documentId}:${r.no}`), ...sameDayReversals(rows)]);
     for (const r of rows) {
       if (!isTxn(r) || !r.isoDate || keys.has(`${r.documentId}:${r.no}`) || !isUnnamed(r.particulars)) continue;
       const near = matched.filter((m) => m.isoDate && Math.abs(monthsBetween(m.isoDate, r.isoDate!)) <= 24);
@@ -386,7 +420,8 @@ export function sumRows(rows: StoredRow[], q: RowQuery) {
     if (!amt) return false;
     if (refs.size) return refs.has(`${r.documentId}:${r.no}`);
     const hay = `${r.particulars} ${r.ref}`.toLowerCase();
-    if (inc.length && !inc.some((k) => hay.includes(k))) return false;
+    // Names tolerate misreads and narrations cut off by the bank, as in search_transactions.
+    if (inc.length && !inc.some((k) => hay.includes(k) || fuzzyNameMatch(hay, k))) return false;
     if (exc.some((k) => hay.includes(k))) return false;
     if (q.documentIds?.length && !q.documentIds.includes(r.documentId)) return false;
     if (from && (!r.isoDate || r.isoDate < from)) return false;
@@ -399,5 +434,115 @@ export function sumRows(rows: StoredRow[], q: RowQuery) {
     total,
     rowsNeedingReview: reviewCount(matched),
     rows: matched.slice(0, 1000).map((r) => ({ ref: `${r.documentId}:${r.no}`, page: r.page, date: r.date, particulars: r.particulars, amount: r[q.column], check: r.check, ...(r.suggested ? { balanceSuggestsAmount: r.suggested } : {}) })),
+  };
+}
+
+export type RegularCreditQuery = { includeAny?: string[]; excludeAny?: string[]; fromDate?: string; toDate?: string; maxGapDays?: number };
+
+const dayNo = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
+
+/**
+ * A salary or other regular income often reaches the account under several narrations: a few
+ * credits name the payer, the rest are cheque clearings ("BY INST 012996 : MICR OUT"), IMPS codes or
+ * transfer references with no name at all. Starting from the credits that name the payer, this
+ * collects the unnamed credits of similar size that continue the same series (no break longer than
+ * maxGapDays), leaving out credits reversed the same day (a debit of the same amount and narration).
+ * Returns the series in date order and every calendar month of it, with the months that have no credit.
+ */
+export function regularCredits(rows: StoredRow[], q: RegularCreditQuery) {
+  const inc = (q.includeAny ?? []).filter((s) => s.trim());
+  const exc = (q.excludeAny ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const { from, to } = queryRange(q);
+  const maxGap = Math.min(Math.max(q.maxGapDays ?? 100, 31), 200);
+  const key = (r: StoredRow) => `${r.documentId}:${r.no}`;
+  const reversed = sameDayReversals(rows);
+  const credits = rows.filter((r) => {
+    if (r.kind !== "txn" || !r.credit || !r.isoDate || reversed.has(key(r))) return false;
+    if (from && r.isoDate < from) return false;
+    if (to && r.isoDate > to) return false;
+    return !exc.some((k) => `${r.particulars} ${r.ref}`.toLowerCase().includes(k));
+  });
+  // Channel words ("imps", "neft") name no payer: credits found only by them join the series like
+  // unnamed credits (by amount and date), unless nothing else names the payer.
+  const isChannel = (k: string) => k.trim().toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).every((w) => CODE_WORDS.has(w));
+  const nameKeys = inc.filter((k) => !isChannel(k));
+  const channelKeys = inc.filter(isChannel);
+  const hay = (r: StoredRow) => `${r.particulars} ${r.ref}`;
+  let anchors = credits.filter((r) => nameKeys.some((k) => fuzzyNameMatch(hay(r), k)));
+  const byChannel = credits.filter((r) => !anchors.includes(r) && channelKeys.some((k) => hay(r).toLowerCase().includes(k.trim().toLowerCase())));
+  if (!anchors.length) anchors = byChannel;
+  if (!anchors.length) {
+    return { error: "No credit names the payer. Pass the payer's name, its spelling variants and fragments in includeAny (or the narration words of a known credit, e.g. \"imps\")." };
+  }
+  const amounts = anchors.map((r) => r.credit!).sort((a, b) => a - b);
+  const median = amounts[Math.floor(amounts.length / 2)]!;
+  const lo = Math.min(amounts[0]!, median * 0.3);
+  const hi = Math.max(amounts[amounts.length - 1]!, median * 1.6);
+  const inBand = (r: StoredRow) => r.credit! >= lo && r.credit! <= hi;
+  const pool = credits.filter((r) => !anchors.includes(r) && (isUnnamed(r.particulars) || byChannel.includes(r)) && inBand(r));
+  // Grow the series outwards from the named credits, one step of at most maxGap days at a time.
+  const series = new Set(anchors);
+  for (let grew = true; grew; ) {
+    grew = false;
+    const days = [...series].map((r) => dayNo(r.isoDate!));
+    for (const r of pool) {
+      if (series.has(r)) continue;
+      const d = dayNo(r.isoDate!);
+      if (days.some((x) => Math.abs(x - d) <= maxGap)) {
+        series.add(r);
+        grew = true;
+      }
+    }
+  }
+  // A month inside the series with no credit may have been paid by a transfer narrated with another
+  // name (e.g. "NEFT:Mr VEERANAGOUDA RAM"): such a transfer credit of similar amount fills the gap.
+  const otherParty = new Set<StoredRow>();
+  {
+    const span = [...series].map((r) => r.isoDate!).sort();
+    const months = new Set([...series].map((r) => r.isoDate!.slice(0, 7)));
+    const transfer = /^(by\s+)?(neft|rtgs|imps|trf|transfer|clg|by\s+clg)\b/i;
+    const notIncome = /pension|int\.?\s*pd|interest|arrear|provident|\bepf\b|gratuity|refund|self|cash|reversal|dividend|chit/i;
+    for (const r of credits) {
+      if (series.has(r) || !inBand(r) || r.isoDate! < span[0]! || r.isoDate! > span[span.length - 1]!) continue;
+      if (!transfer.test(r.particulars.trim()) || notIncome.test(r.particulars) || months.has(r.isoDate!.slice(0, 7))) continue;
+      otherParty.add(r);
+    }
+    for (const r of otherParty) series.add(r);
+  }
+  const list = [...series].sort((a, b) => a.isoDate!.localeCompare(b.isoDate!) || a.documentId - b.documentId || a.no - b.no);
+  const named = new Set(anchors.map(key));
+  const view = (r: StoredRow) => ({ ref: key(r), documentId: r.documentId, document: r.documentName, page: r.page, date: r.date, particulars: r.particulars, credit: r.credit, namesPayer: named.has(key(r)), ...(otherParty.has(r) ? { namesAnotherParty: true } : {}), check: r.check });
+  const months: { month: string; credits: number; amount: number; dates: string[] }[] = [];
+  const first = list[0]!.isoDate!.slice(0, 7);
+  const last = list[list.length - 1]!.isoDate!.slice(0, 7);
+  for (let [y, m] = first.split("-").map(Number) as [number, number]; ; ) {
+    const k = `${y}-${String(m).padStart(2, "0")}`;
+    const inMonth = list.filter((r) => r.isoDate!.startsWith(k));
+    months.push({ month: k, credits: inMonth.length, amount: round2(inMonth.reduce((s, r) => s + r.credit!, 0)), dates: inMonth.map((r) => r.date) });
+    if (k >= last) break;
+    if (++m > 12) { m = 1; y++; }
+  }
+  const sum = (xs: StoredRow[]) => round2(xs.reduce((s, r) => s + r.credit!, 0));
+  // Dues paid when the employment ends (provident fund, gratuity, settlement) within a year after the last credit.
+  const lastDay = dayNo(list[list.length - 1]!.isoDate!);
+  const finalDues = credits.filter((r) => !series.has(r) && /provident|\bepf\b|\bpf\b|gratuity|settlement|leave\s*encash/i.test(r.particulars) && dayNo(r.isoDate!) >= dayNo(list[0]!.isoDate!) && dayNo(r.isoDate!) <= lastDay + 366);
+  return {
+    seriesCredits: list.length,
+    total: sum(list),
+    namedCredits: anchors.length,
+    namedTotal: sum(anchors),
+    otherPartyTransfers: otherParty.size,
+    unnamedCredits: list.length - anchors.length,
+    unnamedTotal: sum(list.filter((r) => !named.has(key(r)))),
+    firstDate: list[0]!.date,
+    lastDate: list[list.length - 1]!.date,
+    amountBand: { from: round2(lo), to: round2(hi) },
+    reversedSameDayLeftOut: [...reversed].length,
+    monthsWithoutCredit: months.filter((x) => x.credits === 0).map((x) => x.month),
+    months,
+    rows: list.map(view),
+    finalDuesAfterSeries: { count: finalDues.length, total: sum(finalDues), rows: finalDues.map(view), note: "Provident fund, gratuity or settlement credits within a year after the series: show them in their own table, not in the monthly total." },
+    refs: list.map(key),
+    note: "Credits with namesPayer=false carry no name in the narration (cheque clearing, IMPS, transfer reference); they are included because they continue the same series at similar amounts. Credits with namesAnotherParty=true are transfers narrated with a different name that fill a month otherwise without a credit; name that party and say the link must be confirmed. The statement cannot prove who paid them; say so once and that the cheque/IMPS remitter records or the payer's own records confirm them. Months without a credit may have been paid in cash or by a cheque deposited elsewhere.",
   };
 }

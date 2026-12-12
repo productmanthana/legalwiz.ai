@@ -1,7 +1,7 @@
 import { listCaseChunks, searchCaseChunks, type ChunkInput } from "./weaviate";
 
 /** Up to this many characters of document text go to the model in full (~100k tokens). */
-const FULL_TEXT_BUDGET = 400_000;
+export const FULL_TEXT_BUDGET = 400_000;
 
 export type PagePassage = { documentId: number; documentName: string; pageNumber: number; method: ChunkInput["method"]; content: string };
 

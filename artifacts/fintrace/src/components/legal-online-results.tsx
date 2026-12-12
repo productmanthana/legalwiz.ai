@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Globe, ExternalLink, Plus, Loader2, Check, BookOpen, Zap, Filter, X } from "lucide-react";
+import { Globe, Plus, Loader2, Check, BookOpen, Filter, X, Scale, Search } from "lucide-react";
 import { useCreateLegalReference } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,6 @@ import { errMsg } from "@/lib/format";
 import { AskAiButton } from "@/components/judgment-chat";
 import { KanoonDocDialog, type KanoonDocRef } from "@/components/kanoon-doc-dialog";
 import { KANOON_COURT_GROUPS } from "@/lib/kanoon-filters";
-import { KanoonAttribution } from "@/components/kanoon-attribution";
 
 type OnlineJudgment = { tid?: string; title: string; court: string | null; date: string | null; url: string; summary: string | null };
 
@@ -17,6 +16,13 @@ type Filters = { doctypes: string; from: string; to: string; cite: string; autho
 const EMPTY: Filters = { doctypes: "", from: "", to: "", cite: "", author: "", judge: "author", title: "" };
 
 type State = { loading: boolean; q?: string; results?: OnlineJudgment[]; found?: number; error?: string; cached?: boolean; source?: string; page?: number };
+
+const QUICK_SEARCHES = [
+  "lokayukta disproportionate assets",
+  "Prevention of Corruption Act sanction",
+  "Section 69A income tax unexplained cash",
+  "Supreme Court bail",
+];
 
 function queryString(term: string, f: Filters, page: number): string {
   // Newest first, so judgments up to today appear before older decisions.
@@ -31,12 +37,15 @@ function queryString(term: string, f: Filters, page: number): string {
   return p.toString();
 }
 
-/**
- * Judgment search over Indian Kanoon with the API's own filters: court/tribunal
- * (doctypes), date range, citation, judge (author/bench) and title words.
- * Results are cached for a day and each judgment is downloaded once.
- */
-export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded: () => void }) {
+export function LegalOnlineResults({
+  query,
+  onQueryChange,
+  onAdded,
+}: {
+  query: string;
+  onQueryChange: (q: string) => void;
+  onAdded: () => void;
+}) {
   const [state, setState] = useState<State>({ loading: false });
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -49,7 +58,6 @@ export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded:
   const fkey = JSON.stringify(filters);
   const filterCount = Object.entries(filters).filter(([k, v]) => k !== "judge" && String(v).trim()).length;
 
-  const kanoon = `https://indiankanoon.org/search/?formInput=${encodeURIComponent(`${term} sortby: mostrecent`)}`;
   const latest = useRef("");
 
   const run = async (searchTerm: string, f: Filters, page: number, append: boolean) => {
@@ -57,7 +65,6 @@ export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded:
     setState((s) => ({ ...s, loading: true, q: searchTerm }));
     try {
       let res = await fetch(`${import.meta.env.BASE_URL}api/legal-kanoon/search?${queryString(searchTerm, f, page)}`, { credentials: "include" });
-      // Indian Kanoon not configured on this workspace: fall back to the web search.
       if (res.status === 503) res = await fetch(`${import.meta.env.BASE_URL}api/legal-online-search?q=${encodeURIComponent(searchTerm)}`, { credentials: "include" });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Search failed");
@@ -76,14 +83,13 @@ export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded:
     }
   };
 
-  // Search runs by itself once the user stops typing or changes a filter.
   useEffect(() => {
     if (!active) {
       latest.current = "";
       setState({ loading: false });
       return;
     }
-    const t = setTimeout(() => run(term, filters, 0, false), 900);
+    const t = setTimeout(() => run(term, filters, 0, false), 600);
     return () => clearTimeout(t);
   }, [term, fkey]);
 
@@ -95,17 +101,35 @@ export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded:
       { onSuccess: () => { setAdded((s) => new Set(s).add(r.url)); onAdded(); }, onError: (e) => toast({ title: "Failed", description: errMsg(e), variant: "destructive" }) },
     );
 
-  if (!active) return null;
   const shown = state.results?.length ?? 0;
+
   return (
     <>
-      <Panel className="mt-6" title="Judgments online" description="Supreme Court, High Courts and tribunals via Indian Kanoon. Research leads only: verify before citing."
-        actions={<div className="flex gap-2">
-          {state.cached && <Tag tone="teal">Cached — no cost</Tag>}
-          <Button variant="outline" size="sm" asChild><a href={kanoon} target="_blank" rel="noreferrer"><ExternalLink />Indian Kanoon (newest)</a></Button>
-          <Button size="sm" onClick={() => run(term, filters, 0, false)} disabled={state.loading} data-testid="button-search-online">{state.loading ? <Loader2 className="animate-spin" /> : <Globe />}Refresh</Button>
-        </div>}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mb-4">
+      <Panel>
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              className="pl-8"
+              placeholder="Search judgments by topic, act, section, party or citation…"
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && active) void run(term, filters, 0, false); }}
+              data-testid="input-search-legal"
+            />
+          </div>
+          {state.cached && active && <Tag tone="teal">Cached</Tag>}
+          <Button size="sm" onClick={() => active && void run(term, filters, 0, false)} disabled={!active || state.loading} data-testid="button-search-online">
+            {state.loading ? <Loader2 className="animate-spin" /> : <Globe />}Search
+          </Button>
+          {!!filterCount && (
+            <Button size="sm" variant="ghost" onClick={() => setFilters(EMPTY)} data-testid="button-clear-filters">
+              <X />Clear filters
+            </Button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 mb-3">
           <Field label="Court or tribunal">
             <select className={nativeSelect} value={filters.doctypes} onChange={(e) => set("doctypes", e.target.value)} data-testid="select-doctypes">
               {KANOON_COURT_GROUPS.map((g) => (
@@ -119,7 +143,7 @@ export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded:
           <Field label="Published to"><Input type="date" value={filters.to} onChange={(e) => set("to", e.target.value)} data-testid="input-to-date" /></Field>
           <Field label="Citation"><Input placeholder="e.g. 1993 AIR" value={filters.cite} onChange={(e) => set("cite", e.target.value)} data-testid="input-cite" /></Field>
           <Field label="Judge">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Input placeholder="e.g. arijit pasayat" value={filters.author} onChange={(e) => set("author", e.target.value)} data-testid="input-judge" />
               <select className={nativeSelect} value={filters.judge} onChange={(e) => set("judge", e.target.value)} data-testid="select-judge-mode">
                 <option value="author">Wrote it</option>
@@ -129,19 +153,42 @@ export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded:
           </Field>
           <Field label="Words in title"><Input placeholder="e.g. disproportionate assets" value={filters.title} onChange={(e) => set("title", e.target.value)} data-testid="input-title-words" /></Field>
         </div>
-        <div className="flex items-center gap-2 mb-3 text-[11px] text-muted-foreground">
-          <Filter className="h-3 w-3" />
-          <span>Combine words with <b>ANDD</b>, <b>ORR</b>, <b>NOTT</b> (capitalised, spaces around). NCLT/NCLAT are not covered by Indian Kanoon.</span>
-          {!!filterCount && <Button size="sm" variant="ghost" className="h-6 ml-auto" onClick={() => setFilters(EMPTY)} data-testid="button-clear-filters"><X />Clear filters</Button>}
+
+        <div className="flex items-center gap-2 pb-4 mb-4 border-b text-[11px] text-muted-foreground">
+          <Filter className="h-3 w-3 shrink-0" />
+          <span>Combine words with <b>ANDD</b>, <b>ORR</b>, <b>NOTT</b> (capitalised, spaces around). Research leads only — verify against the official reporter before citing.</span>
         </div>
 
-        <div className="mb-2"><KanoonAttribution /></div>
-
-        {state.loading && !shown ? <p className="text-sm text-muted-foreground">Searching Indian Kanoon for “{state.q}”…</p>
-          : state.error ? <p className="text-sm text-destructive">{state.error}</p>
-          : !state.results ? <p className="text-sm text-muted-foreground">Searching for “{term}” shortly…</p>
-          : !state.results.length ? <p className="text-sm text-muted-foreground">No judgments found for “{state.q}”. Try fewer filters or other words.</p>
-          : <>
+        {!active ? (
+          <div className="py-10 text-center">
+            <Scale className="h-7 w-7 mx-auto text-[hsl(var(--teal))]" />
+            <div className="font-display text-lg mt-2">Search Supreme Court, High Court and tribunal judgments</div>
+            <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
+              Type at least 3 characters or a citation above, or try a quick search below.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2 mt-4">
+              {QUICK_SEARCHES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => onQueryChange(s)}
+                  className="text-xs rounded-full border px-3 py-1.5 hover:border-primary hover:text-primary"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : state.loading && !shown ? (
+          <p className="text-sm text-muted-foreground py-4">Searching judgments for “{state.q}”…</p>
+        ) : state.error ? (
+          <p className="text-sm text-destructive py-4">{state.error}</p>
+        ) : !state.results ? (
+          <p className="text-sm text-muted-foreground py-4">Searching for “{term}”…</p>
+        ) : !state.results.length ? (
+          <p className="text-sm text-muted-foreground py-4">No judgments found for “{state.q}”. Try different spelling, fewer filters, or broader terms.</p>
+        ) : (
+          <>
             <div className="text-xs text-muted-foreground mb-2" data-testid="text-found">Showing {shown} of {state.found ?? shown} judgment(s)</div>
             <ul className="divide-y" data-testid="online-results">{state.results.map((r) => (
               <li key={r.url} className="py-3 flex gap-3 items-start">
@@ -166,8 +213,8 @@ export function LegalOnlineResults({ query, onAdded }: { query: string; onAdded:
                 </Button>
               </div>
             )}
-          </>}
-        {state.source === "indiankanoon" && <p className="text-[11px] text-muted-foreground mt-3 flex items-center gap-1"><Zap className="h-3 w-3" />Searches are cached for 24 hours per filter set and each judgment is stored once, so repeat use costs nothing.</p>}
+          </>
+        )}
       </Panel>
       <KanoonDocDialog doc={openDoc} onClose={() => setOpenDoc(null)} onOpen={setOpenDoc} />
     </>

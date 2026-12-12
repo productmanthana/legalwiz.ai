@@ -25,4 +25,9 @@ export interface DocumentInput {
   financialYear?: string | null;
   /** @nullable */
   previousVersionId?: number | null;
+  /**
+     * Send the statement rows to this bank account as soon as the document has been read
+     * @nullable
+     */
+  importToAccountId?: number | null;
 }

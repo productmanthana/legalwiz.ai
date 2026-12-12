@@ -11,6 +11,8 @@
  * `quality`— the filing checks a chamber does before the paper goes to the counter.
  */
 
+import { DRAFT_SYNONYMS } from "./draftSynonyms";
+
 export type DraftType = {
   id: string;
   name: string;
@@ -2949,24 +2951,160 @@ export const DRAFT_TYPES: DraftType[] = [
 const DRAFT_REQUEST = /\b(draft|prepare|draw up|write (?:me |us )?(?:a|an|the)|make (?:a|an|the)|frame|compose|paper|petition|application|plaint|complaint|notice|deed|agreement|affidavit|appeal|reply|representation|bond|will|vakalatnama)\b/i;
 
 export function isDraftRequest(question: string): boolean {
-  return DRAFT_REQUEST.test(question);
+  return DRAFT_REQUEST.test(question) || detectDraftIntent(question).drafting;
+}
+
+/* ───────────── Plain-language detection ─────────────
+ * Users rarely open the picker; they type "my son was arrested yesterday, need bail" or
+ * "u/s 138 NI Act notice for my client". The request is normalised (case, punctuation, section
+ * and Order references) and matched against each type's keywords plus DRAFT_SYNONYMS.
+ */
+
+const ACTS: [string, RegExp][] = [
+  ["crpc", /\b(?:crpc|cr p c|criminal procedure code|code of criminal procedure)\b/],
+  ["bnss", /\b(?:bnss|bharatiya nagarik suraksha sanhita|b n s s)\b/],
+  ["ipc", /\b(?:ipc|indian penal code|i p c)\b/],
+  ["bns", /\b(?:bns|bharatiya nyaya sanhita|b n s)\b/],
+  ["cpc", /\b(?:cpc|civil procedure code|code of civil procedure|c p c)\b/],
+  ["ni", /\b(?:ni act|n i act|negotiable instruments? act)\b/],
+  ["hma", /\b(?:hma|hindu marriage act)\b/],
+  ["arb", /\b(?:arbitration act|arbitration and conciliation act|a c act)\b/],
+  ["cpa", /\b(?:consumer protection act|cp act)\b/],
+  ["itact", /\b(?:income tax act|i t act|it act 1961|income tax)\b/],
+  ["gst", /\b(?:cgst act|cgst|sgst act|kgst act|gst act|gst)\b/],
+  ["mv", /\b(?:mv act|m v act|motor vehicles? act)\b/],
+  ["rti", /\b(?:rti act|right to information act|rti)\b/],
+  ["sarfaesi", /\b(?:sarfaesi act|sarfaesi)\b/],
+  ["sra", /\b(?:specific relief act|sr act)\b/],
+  ["lim", /\b(?:limitation act)\b/],
+  ["dv", /\b(?:dv act|domestic violence act|pwdva)\b/],
+  ["ida", /\b(?:id act|industrial disputes? act)\b/],
+  ["tpa", /\b(?:tp act|transfer of property act)\b/],
+  ["gwa", /\b(?:guardians? and wards act|gw act)\b/],
+  ["isa", /\b(?:indian succession act|succession act)\b/],
+  ["rdb", /\b(?:rdb act|rddbfi act|recovery of debts)\b/],
+  ["atact", /\b(?:administrative tribunals act|at act)\b/],
+  ["la", /\b(?:land acquisition act|la act)\b/],
+  ["rfctlarr", /\b(?:rfctlarr|right to fair compensation)\b/],
+  ["cca", /\b(?:commercial courts act)\b/],
+];
+
+const ROMAN: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100 };
+function roman(r: string): number | null {
+  if (!/^[ivxlc]+$/.test(r)) return null;
+  let n = 0;
+  for (let i = 0; i < r.length; i++) {
+    const v = ROMAN[r[i]!]!, next = ROMAN[r[i + 1] ?? ""] ?? 0;
+    n += v < next ? -v : v;
+  }
+  return n;
+}
+
+/** Lower case, punctuation removed, "u/s" → "section", and section/Order references turned into tokens. */
+export function normaliseRequest(text: string): string {
+  let q = ` ${text.toLowerCase()} `
+    .replace(/[’']/g, " ")
+    .replace(/(\d)\s*\(\s*([a-z0-9]+)\s*\)/g, "$1 $2") // 167(2) → 167 2
+    .replace(/[^a-z0-9\u0900-\u0dff]+/g, " ")
+    .replace(/\b(?:u s|u sec|us|sec|secs|section s|sections|s|sub section)\s+(?=\d)/g, "section ")
+    .replace(/\barticle\s+(?=\d)/g, "article ")
+    .replace(/\bart\s+(?=\d)/g, "article ")
+    .replace(/\s+/g, " ");
+  const tokens: string[] = [];
+  // Order XXXIX Rule 1 / O 39 R 1 / order 21
+  q.replace(/\b(?:order|o)\s+([ivxlc]+|\d+)(?:\s+(?:rule|rules|r)\s+(\d+))?/g, (_m, o: string, r?: string) => {
+    const n = /^\d+$/.test(o) ? Number(o) : roman(o);
+    if (n) { tokens.push(`o${n}`); if (r) tokens.push(`o${n}r${r}`); }
+    return _m;
+  });
+  // Section numbers tied to an Act, in either order: "section 438 crpc", "438 of the crpc", "crpc 438".
+  for (const [act, re] of ACTS) {
+    const src = re.source.replace(/^\\b\(\?:/, "(?:").replace(/\)\\b$/, ")");
+    const near = [
+      new RegExp(`\\b(?:section )?(\\d+[a-z]?)(?: \\d+)?(?: (?:of|under|r w|read with))?(?: the)? ${src}\\b`, "g"),
+      new RegExp(`\\b${src}(?: section)? (\\d+[a-z]?)\\b`, "g"),
+    ];
+    for (const r of near) for (const m of q.matchAll(r)) tokens.push(`sec${m[1]}${act}`);
+  }
+  if (tokens.length) q += tokens.join(" ") + " ";
+  // Small words carry no meaning for matching ("reply to the notice" = "reply to notice").
+  return q.replace(/ (?:a|an|the|my|his|her|their|our|your|this|that|of|to|in|on|at|by)(?= )/g, "").replace(/\s+/g, " ");
+}
+
+type Matcher = { type: DraftType; phrases: { p: string; w: number }[] };
+let matchers: Matcher[] | null = null;
+/** Common words that must not count much on their own. */
+const WEAK_WORDS = new Set(["will", "writ", "cat", "kat", "fir", "bail", "wp", "o8", "o21", "o37", "o39"]);
+
+function weight(p: string): number {
+  if (/^section \d+[a-z]?$/.test(p)) return 2; // "section 9" means different things in different Acts
+  if (/^sec\d/.test(p) || /^o\d+r\d+$/.test(p)) return 14; // an Act-tied section or an Order-Rule is specific
+  if (p === "will") return 3;
+  if (WEAK_WORDS.has(p)) return 5;
+  if (!p.includes(" ") && p.length <= 5) return 7; // abbreviations: slp, pil, nbw, mact, itat, drt
+  return p.length;
+}
+
+function getMatchers(): Matcher[] {
+  if (matchers) return matchers;
+  matchers = DRAFT_TYPES.map((type) => {
+    const seen = new Set<string>();
+    const phrases: { p: string; w: number }[] = [];
+    for (const raw of [...type.keywords, ...(DRAFT_SYNONYMS[type.id] ?? [])]) {
+      const p = normaliseRequest(raw).trim();
+      if (!p || seen.has(p)) continue;
+      seen.add(p);
+      phrases.push({ p, w: weight(p) });
+    }
+    return { type, phrases };
+  });
+  return matchers;
+}
+
+/** Each type's score for a request: matched phrases, with longer and more specific phrases counting more. */
+export function scoreDraftTypes(question: string): { type: DraftType; score: number }[] {
+  const q = normaliseRequest(question);
+  const out: { type: DraftType; score: number }[] = [];
+  for (const m of getMatchers()) {
+    let score = 0;
+    const hit: string[] = [];
+    for (const { p, w } of m.phrases) {
+      const found = q.includes(` ${p} `) || (!/\d$/.test(p) && q.includes(` ${p}s `));
+      // A phrase inside a longer phrase already counted (e.g. "bail" inside "anticipatory bail") adds little.
+      if (found) { score += hit.some((h) => h.includes(p)) ? 1 : w; hit.push(p); }
+    }
+    if (score > 0) out.push({ type: m.type, score });
+  }
+  return out.sort((a, b) => b.score - a.score);
 }
 
 /**
- * Finds the document type the request is about. The longest matching keyword wins, so
+ * Finds the document type the request is about. The best-scoring type wins, so
  * "anticipatory bail" beats "bail" and "reply to cheque notice" beats "notice".
  */
 export function detectDraftType(question: string): DraftType | null {
-  const q = ` ${question.toLowerCase().replace(/\s+/g, " ")} `;
-  let best: { type: DraftType; score: number } | null = null;
-  for (const type of DRAFT_TYPES) {
-    let score = 0;
-    for (const k of type.keywords) {
-      if (q.includes(k.toLowerCase())) score += k.length;
-    }
-    if (score > 0 && (!best || score > best.score)) best = { type, score };
-  }
+  const best = scoreDraftTypes(question)[0];
   return best && best.score >= 5 ? best.type : null;
+}
+
+/** Verbs that ask for the paper itself (English, plus Hindi/Kannada typed in Roman letters). */
+const STRONG_DRAFT = /\b(draft|drafting|redraft|prepare|preparing|draw up|draw|frame|compose|format|formats|template|templates|sample|specimen|proforma|pro forma|model form|precedent form|type out|typed copy|ready to file|banao|bana do|banaiye|likho|likh do|likhiye|tayar karo|taiyar karo|madi kodi|bareyiri|baredu kodi)\b/;
+const ASK_VERB = /\b(need|needs|want|wants|require|required|give me|give|get me|make|create|generate|write|send|file|filing|lodge|submit|issue|serve|help me|help with|please|pls|plz|kindly|can you|could you|would you|for client|for me|for him|for her|for us|on behalf|i have|we have|have file|must file|going file|petition|application|complaint|case for|suit|appeal|reply|agreement|deed|affidavit|notice|bond|memo)\b/;
+/** Questions about the law, not requests for a paper. */
+const PURE_QUESTION = /^\s*(what|whats|why|when|who|whom|whose|which|where|is|are|was|were|does|do|did|explain|define|meaning|difference|differentiate|compare|tell me about|how long|how much|how many|whether|list the|summari[sz]e|latest|recent|how to|how do|how can|how does|procedure for|process for|steps to|steps for)\b/;
+
+/**
+ * Whether the user wants a document written, and which one. A request counts as drafting when it
+ * uses a drafting word ("draft", "format", "sample"…), or names a known paper together with an
+ * asking word ("need", "send", "file", "for my client"…) and is not a plain question about the law.
+ */
+export function detectDraftIntent(question: string): { drafting: boolean; type: DraftType | null } {
+  const q = normaliseRequest(question);
+  const type = detectDraftType(question);
+  if (STRONG_DRAFT.test(q)) return { drafting: true, type };
+  if (!type) return { drafting: false, type: null };
+  if (PURE_QUESTION.test(question.toLowerCase()) && !/\b(can you|could you|please|kindly|give me|i need|we need)\b/.test(q)) return { drafting: false, type };
+  return { drafting: ASK_VERB.test(q), type };
 }
 
 /** One-line catalogue of every type, grouped by category, for the model's prompt. */
@@ -2980,18 +3118,24 @@ export function draftCatalogue(): string {
   return [...byCategory].map(([c, names]) => `${c}: ${names.join("; ")}`).join(" | ");
 }
 
+/** The user fills blanks from a table under the draft, so blanks must be few, labelled and consistent. */
+const BLANK_RULE = `BLANKS: the user fills every blank from a short form under the draft, so keep blanks few (ideally 15 or fewer) and essential: names, parentage, age, address, case/FIR numbers, police station, court, place, dates, sections, amounts. Every blank must carry a short label of 1 to 4 words, e.g. [to be inserted: Applicant's name], [to be inserted: Father's name], [to be inserted: Age], [to be inserted: Address], [to be inserted: FIR No.], [to be inserted: FIR date], [to be inserted: Police station], [to be inserted: Sections], [to be inserted: Court], [to be inserted: Place], [to be inserted: Date]. Use the exact same label every time the same fact recurs, never a bare [to be inserted]. Do not leave blanks for optional narrative (family circumstances, employment, health, character, antecedents): write a neutral, usable sentence the advocate can edit instead.`;
+
 /** The full drafting instruction block for one request. */
 export function draftPromptBlock(question: string): string {
-  const type = detectDraftType(question);
+  const { drafting, type: found } = detectDraftIntent(question);
+  const type = drafting ? found : null;
   const head = `DOCUMENT LIBRARY — this platform drafts every paper an Indian advocate files, not only notes. Catalogue: ${draftCatalogue()}.`;
   if (!type) {
     return `${head}
-When the request is for a document, name its exact type from the catalogue and use that type's statutory parts in full. Do not answer a drafting request with advice about what the document should contain.`;
+When the request is for a document, name its exact type from the catalogue and use that type's statutory parts in full. Do not answer a drafting request with advice about what the document should contain.
+${BLANK_RULE}`;
   }
   return `${head}
 DRAFTING SPEC for the requested paper — ${type.name} (${type.forum}; ${type.basis}). Write the document itself, ready to file, with every part below present, in this order, each under its own heading. Omit none, merge none, shorten none:
 PARTS: ${type.parts.join(" | ")}
 PARTICULARS THAT MUST BE STATED: ${type.facts.join(" | ")}
 FILING CHECKS: ${type.quality.join(" | ")}
-COMPLETENESS RULE: where the case record does not supply a particular, write "[to be inserted: <the particular>]" in its place — never drop the part, never silently omit a statutory ingredient, and never replace the document with a summary of it.`;
+COMPLETENESS RULE: where the case record does not supply a particular, write "[to be inserted: <the particular>]" in its place — never drop the part, never silently omit a statutory ingredient, and never replace the document with a summary of it.
+${BLANK_RULE}`;
 }

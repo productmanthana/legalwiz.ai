@@ -1,10 +1,12 @@
 import type { AiTool } from "./ai";
 import type { PagePassage } from "./assistantContext";
 import { round2 } from "./finance";
-import { amountOf, fuzzyNameMatch, queryRange, parseStoredRows, searchRows, sumRows, type RowQuery, type SearchQuery } from "./statementRows";
-import { buildStatementTables, type StatementTables } from "./statementTables";
+import { amountOf, fuzzyNameMatch, queryRange, regularCredits, searchRows, sumRows, type RegularCreditQuery, type RowQuery, type SearchQuery, type StoredRow } from "./statementRows";
+import { buildStatementTables } from "./statementTables";
+import type { MappingRun } from "./statementStore";
 import { searchDocuments, type DocSearchQuery } from "./documentSearch";
 import { getKanoonDocument, getKanoonFragments, searchKanoon, type KanoonBudget } from "./indianKanoon";
+import { logger } from "./logger";
 
 const strList = { type: "array", items: { type: "string" } };
 
@@ -14,13 +16,19 @@ const strList = { type: "array", items: { type: "string" } };
  */
 type LedgerTxn = { id: number; txnDate: string; description: string; debit: number; credit: number; documentIds: number[] };
 
+/** Maps one statement document's rows to heads; null when the document has no statement rows. */
+export type StatementMapper = (documentId: number, remap: boolean) => Promise<MappingRun | null>;
+
 export function assistantTools(
   passages: PagePassage[],
+  /** Every transaction row of the case's statement documents, as stored (corrections included). */
+  rows: StoredRow[],
   ledger: LedgerTxn[] = [],
   kanoon?: KanoonBudget,
-): { tools: AiTool[]; tables: Map<string, StatementTables>; judgments: Map<string, string> } {
-  const rows = parseStoredRows(passages);
-  const tables = new Map<string, StatementTables>();
+  mapStatement?: StatementMapper,
+): { tools: AiTool[]; tables: Map<string, Record<string, string>>; judgments: Map<string, string> } {
+  const tables = new Map<string, Record<string, string>>();
+  let mappings = 0;
   // tid → case name, for every judgment this answer actually found, so its copy can download as a PDF.
   const judgments = new Map<string, string>();
   const tools: AiTool[] = [
@@ -86,7 +94,7 @@ export function assistantTools(
       name: "sum_statement_rows",
       description:
         `Exact total of bank-statement transaction rows (${rows.length} rows available) in the debit or credit column. ` +
-        "Either pass rowRefs (\"documentId:rowNo\" as returned in each row's ref) to total exactly those rows, or filter: a row matches when its particulars or ref contain ANY includeAny keyword (case-insensitive; empty = all rows), NO excludeAny keyword, and falls in the date range. Returns the total, the count and every matched row.",
+        "Either pass rowRefs (\"documentId:rowNo\" as returned in each row's ref) to total exactly those rows, or filter: a row matches when its particulars or ref match ANY includeAny keyword (case-insensitive, tolerating OCR misreads and names cut off by the bank; empty = all rows), NO excludeAny keyword, and falls in the date range. Returns the total, the count and every matched row.",
       parameters: {
         type: "object",
         properties: {
@@ -101,6 +109,35 @@ export function assistantTools(
         required: ["column"],
       },
       run: (args) => sumRows(rows, args as unknown as RowQuery),
+    },
+    {
+      name: "find_regular_credits",
+      description:
+        "Finds a salary, wage, rent, pension or other income paid into the account month after month, including the credits whose narration does NOT name the payer. " +
+        "Pass in includeAny the payer's name with its spelling variants and fragments (employer, firm, proprietor), plus any narration words the user names (e.g. \"imps\", \"neft\"). The credits that match are the named ones; code then adds the unnamed credits (cheque clearing such as \"BY INST 012996 : MICR OUT\", IMPS codes, transfer references) of similar amount that continue the same series without a break of more than maxGapDays (default 100), and leaves out credits reversed the same day. " +
+        "Returns every credit in the series (namesPayer true/false), a month-by-month list from the first to the last month including months with no credit, totals, and markers for the month-wise table and the full list. Put [[<id>:monthly]] and [[<id>:entries]] on their own lines in the answer; the server inserts the tables. Never write those rows yourself.",
+      parameters: {
+        type: "object",
+        properties: {
+          includeAny: strList,
+          excludeAny: strList,
+          fromDate: { type: "string", description: "YYYY-MM-DD, inclusive" },
+          toDate: { type: "string", description: "YYYY-MM-DD, inclusive" },
+          maxGapDays: { type: "integer", description: "Longest break allowed inside the series, in days (31–200, default 100)" },
+          creditLabel: { type: "string", description: "Column name for the credits, e.g. \"Salary credited\"" },
+        },
+        required: ["includeAny"],
+      },
+      run: (args) => {
+        const a = args as RegularCreditQuery & { creditLabel?: string };
+        const found = regularCredits(rows, a);
+        if ("error" in found) return found;
+        const built = buildStatementTables(rows, found.refs, [], a.creditLabel || "Credited", undefined);
+        const id = `S${tables.size - mappings + 1}`;
+        tables.set(id, built.tables);
+        const { refs: _refs, ...rest } = found;
+        return { id, markers: [`[[${id}:monthly]]`, `[[${id}:entries]]`], ...rest };
+      },
     },
     {
       name: "build_statement_tables",
@@ -120,13 +157,71 @@ export function assistantTools(
       run: (args) => {
         const a = args as { creditRefs?: string[]; debitRefs?: string[]; creditLabel?: string; debitLabel?: string };
         const built = buildStatementTables(rows, a.creditRefs ?? [], a.debitRefs ?? [], a.creditLabel || undefined, a.debitLabel || undefined);
-        const id = `S${tables.size + 1}`;
+        const id = `S${tables.size - mappings + 1}`;
         tables.set(id, built.tables);
         return { id, markers: [`[[${id}:monthly]]`, `[[${id}:entries]]`], ...built.summary };
       },
     },
-    ...(kanoon
+    ...(mapStatement
       ? [{
+          name: "map_statement_rows",
+          description:
+            "Maps EVERY row of one bank-statement document to a head (salary, rent, loan, household spending, property, investment, transfers and so on). The rows are classified in batches and code checks that each row got a result, asks again for any that did not, and lists whatever is still unmapped, so no row is skipped. " +
+            "Use it whenever the user asks to map, classify, categorise or group the entries of a statement. Returns a marker id, the coverage (rows mapped out of rows in the statement), head-wise totals and the unmapped rows. " +
+            "Put [[<id>:summary]] (head-wise totals) and [[<id>:rows]] (every row with its head) on their own lines in the answer; the server inserts the tables. Never write those rows yourself. The heads are suggestions until a person approves them.",
+          parameters: {
+            type: "object",
+            properties: {
+              documentId: { type: "integer", description: "A statement document listed in context.statements" },
+              remap: { type: "boolean", description: "true only when the user asks to map again from scratch; otherwise earlier suggestions are kept" },
+            },
+            required: ["documentId"],
+          },
+          run: async (args: Record<string, unknown>) => {
+            const documentId = Number(args.documentId);
+            try {
+              const run = await mapStatement(documentId, args.remap === true);
+              if (!run) return { error: "This document has no statement rows. Use a documentId from context.statements." };
+              const id = `M${++mappings}`;
+              tables.set(id, run.tables);
+              return {
+                id,
+                markers: [`[[${id}:summary]]`, `[[${id}:rows]]`],
+                document: run.document,
+                rowsInStatement: run.coverage.total,
+                rowsMapped: run.coverage.mapped,
+                mappedByKeywordRule: run.coverage.byRule,
+                rowsNotMapped: run.coverage.unmapped.length,
+                byHead: run.byHead,
+                unmappedRows: run.unmappedRows.slice(0, 200).map((r) => ({ ref: `${documentId}:${r.rowNo}`, page: r.page, date: r.date, particulars: r.particulars, debit: r.debit, credit: r.credit, why: r.reason })),
+              };
+            } catch (e) {
+              logger.warn({ documentId, err: e instanceof Error ? e.message : String(e) }, "assistant map_statement_rows failed");
+              return { error: "The mapping could not be completed. Say so; do not map the rows yourself." };
+            }
+          },
+        }]
+      : []),
+    ...(kanoon ? kanoonTools(kanoon, judgments) : []),
+    {
+      name: "add_numbers",
+      description: "Exact sum of a list of amounts. Use for any total not covered by sum_statement_rows.",
+      parameters: { type: "object", properties: { values: { type: "array", items: { type: "number" } } }, required: ["values"] },
+      run: (args) => {
+        const values = (Array.isArray(args.values) ? args.values : []).map(Number).filter(Number.isFinite);
+        return { count: values.length, total: round2(values.reduce((s, v) => s + v, 0)) };
+      },
+    },
+  ];
+  return { tools, tables, judgments };
+}
+
+/**
+ * Indian Kanoon judgment search and reading, shared by the case assistant and the general legal chat.
+ * Every judgment found or read is recorded in `judgments` (tid → case name) so its copy can be linked.
+ */
+export function kanoonTools(kanoon: KanoonBudget, judgments: Map<string, string>): AiTool[] {
+  return [{
           name: "search_judgments",
           description:
             "Searches Indian Kanoon — the Supreme Court, every High Court and the tribunals — for real judgments. Use it to support the judicial-precedents section with judgments that actually exist, and whenever the user asks what the courts have held. " +
@@ -157,15 +252,30 @@ export function assistantTools(
             const str = (k: string) => String(args[k] ?? "").trim() || undefined;
             const date = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(str(k) ?? "") ? str(k) : undefined);
             try {
-              const r = await searchKanoon(query || cite, {
-                userId: kanoon.userId,
-                filters: { doctypes: str("doctypes"), fromDate: date("fromDate"), toDate: date("toDate"), cite: cite || undefined, author: str("author"), bench: str("bench"), title: str("title"), ...(str("sortBy") === "relevance" ? {} : { sortBy: "mostrecent" as const }) },
-              });
+              const filters = {
+                doctypes: str("doctypes"),
+                fromDate: date("fromDate"),
+                toDate: date("toDate"),
+                cite: cite || undefined,
+                author: str("author"),
+                bench: str("bench"),
+                title: str("title"),
+                ...(str("sortBy") === "relevance" ? {} : { sortBy: "mostrecent" as const }),
+              };
+              let r = await searchKanoon(query || cite, { userId: kanoon.userId, filters });
+              if (r.results.length === 0 && (filters.fromDate || filters.toDate)) {
+                r = await searchKanoon(query || cite, {
+                  userId: kanoon.userId,
+                  filters: { ...filters, fromDate: undefined, toDate: undefined },
+                });
+              }
               const results = r.results.slice(0, 10);
               for (const x of results) judgments.set(x.tid, x.title);
               return { query, cached: r.cached, found: r.found, results: results.map((x) => ({ tid: x.tid, title: x.title, court: x.court, date: x.date, excerpt: x.summary, url: x.url })) };
             } catch (e) {
-              return { error: e instanceof Error ? e.message : "Judgment search failed" };
+              const message = e instanceof Error ? e.message : "Judgment search failed";
+              logger.warn({ query, err: message }, "assistant search_judgments failed");
+              return { error: message };
             }
           },
         },
@@ -211,17 +321,5 @@ export function assistantTools(
               return { error: e instanceof Error ? e.message : "Judgment could not be read" };
             }
           },
-        }]
-      : []),
-    {
-      name: "add_numbers",
-      description: "Exact sum of a list of amounts. Use for any total not covered by sum_statement_rows.",
-      parameters: { type: "object", properties: { values: { type: "array", items: { type: "number" } } }, required: ["values"] },
-      run: (args) => {
-        const values = (Array.isArray(args.values) ? args.values : []).map(Number).filter(Number.isFinite);
-        return { count: values.length, total: round2(values.reduce((s, v) => s + v, 0)) };
-      },
-    },
-  ];
-  return { tools, tables, judgments };
+        }];
 }

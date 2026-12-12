@@ -101,7 +101,7 @@ router.get("/queries/:queryId", async (req, res): Promise<void> => {
     db.select().from(queryResponsesTable).where(eq(queryResponsesTable.queryId, q.id)).orderBy(asc(queryResponsesTable.version)),
     db.select().from(assessmentsTable).where(eq(assessmentsTable.queryId, q.id)).orderBy(asc(assessmentsTable.createdAt)),
     db.select().from(investigationQueriesTable).where(eq(investigationQueriesTable.parentQueryId, q.id)).orderBy(asc(investigationQueriesTable.id)),
-    q.relatedTransactionIds.length ? db.select().from(transactionsTable).where(inArray(transactionsTable.id, q.relatedTransactionIds)) : Promise.resolve([]),
+    q.relatedTransactionIds.length ? db.select().from(transactionsTable).where(inArray(transactionsTable.id, q.relatedTransactionIds)) : Promise.resolve([] as (typeof transactionsTable.$inferSelect)[]),
     db
       .select()
       .from(auditLogsTable)
@@ -280,8 +280,8 @@ router.post("/queries/:queryId/draft-response", async (req, res): Promise<void> 
     return;
   }
   const [txns, assets, docs, links] = await Promise.all([
-    q.relatedTransactionIds.length ? db.select().from(transactionsTable).where(inArray(transactionsTable.id, q.relatedTransactionIds)) : Promise.resolve([]),
-    q.relatedAssetIds.length ? db.select().from(assetsTable).where(inArray(assetsTable.id, q.relatedAssetIds)) : Promise.resolve([]),
+    q.relatedTransactionIds.length ? db.select().from(transactionsTable).where(inArray(transactionsTable.id, q.relatedTransactionIds)) : Promise.resolve([] as (typeof transactionsTable.$inferSelect)[]),
+    q.relatedAssetIds.length ? db.select().from(assetsTable).where(inArray(assetsTable.id, q.relatedAssetIds)) : Promise.resolve([] as (typeof assetsTable.$inferSelect)[]),
     db.select().from(documentsTable).where(and(eq(documentsTable.caseId, q.caseId), eq(documentsTable.isArchived, false))),
     db
       .select({ ref: legalReferencesTable, note: caseLegalLinksTable.relevanceNote })

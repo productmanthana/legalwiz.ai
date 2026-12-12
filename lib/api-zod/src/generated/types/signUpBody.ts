@@ -5,6 +5,7 @@
  * FINTRACE API
  * OpenAPI spec version: 0.1.0
  */
+import type { Profession } from './profession';
 
 export interface SignUpBody {
   email: string;
@@ -17,5 +18,20 @@ export interface SignUpBody {
      * @minLength 1
      * @maxLength 120
      */
-  displayName?: string;
+  displayName: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  firmName: string;
+  /**
+     * @minLength 7
+     * @maxLength 20
+     */
+  mobile: string;
+  role: Profession;
+  /** @maxLength 60 */
+  barEnrolment?: string;
+  /** @maxLength 80 */
+  city?: string;
 }

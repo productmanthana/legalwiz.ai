@@ -26,6 +26,7 @@ import Queries from "@/pages/queries";
 import QueryDetail from "@/pages/query-detail";
 import Documents from "@/pages/documents";
 import DocumentsLibrary from "@/pages/documents-library";
+import StatementReview from "@/pages/statement-review";
 import Assistant, { CaseAssistantRedirect } from "@/pages/assistant";
 import CaseLegal from "@/pages/case-legal";
 import Reports from "@/pages/reports";
@@ -34,12 +35,24 @@ import Audit from "@/pages/audit";
 import Billing from "@/pages/billing";
 import Briefs from "@/pages/briefs";
 import SettingsPage from "@/pages/settings";
+import { PodcastsPage, PodcastEpisodePage } from "@/pages/podcasts";
+import { NewsHomePage, NewsListPage, NewsStoryPage } from "@/pages/news";
+import PodcastsAdmin from "@/pages/podcasts-admin";
+import SecurityPage from "@/pages/security";
+import LegalNoticePage from "@/pages/legal-notice";
+import DeclarationPage from "@/pages/declaration";
+import DeclarationsAdmin from "@/pages/declarations-admin";
+import CaseHearings from "@/pages/case-hearings";
+import CasePrep from "@/pages/case-prep";
+import LawTools from "@/pages/law-tools";
+import { useDeclaration } from "@/lib/declaration";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: false } } });
 
+import { FirmsAdmin, FirmPage } from "@/pages/firms";
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-const Loading = () => <div className="min-h-[100dvh] grid place-items-center"><div className="w-64 space-y-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-8 w-full" /></div></div>;
+const Loading = () => <div className="min-h-[100dvh] grid grid-cols-1 place-items-center"><div className="w-64 space-y-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-8 w-full" /></div></div>;
 
 /** Signed-in when /me answers; a 401 means signed out. */
 function useSession() {
@@ -47,11 +60,17 @@ function useSession() {
   return { me, isLoading };
 }
 
-function MeGate({ children, allowUnonboarded }: { children: ReactNode; allowUnonboarded?: boolean }) {
+function MeGate({ children, allowUnonboarded, allowUnsigned }: { children: ReactNode; allowUnonboarded?: boolean; allowUnsigned?: boolean }) {
   const { me, isLoading } = useSession();
+  // Every user signs the declaration once (after onboarding) before using the workspace.
+  const decl = useDeclaration(!!me?.onboarded && !allowUnsigned);
   if (isLoading) return <Loading />;
   if (!me) return <Redirect to="/" />;
   if (!me.onboarded && !allowUnonboarded) return <Redirect to="/onboarding" />;
+  if (me.onboarded && !allowUnsigned) {
+    if (decl.isLoading) return <Loading />;
+    if (decl.data && !decl.data.signed) return <Redirect to="/declaration" />;
+  }
   return <>{children}</>;
 }
 
@@ -60,10 +79,10 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
-function protect(Comp: ComponentType, opts: { shell?: boolean; onboarding?: boolean } = { shell: true }) {
+function protect(Comp: ComponentType, opts: { shell?: boolean; onboarding?: boolean; declaration?: boolean } = { shell: true }) {
   return function Protected() {
     return (
-      <MeGate allowUnonboarded={opts.onboarding}>
+      <MeGate allowUnonboarded={opts.onboarding} allowUnsigned={opts.onboarding || opts.declaration}>
         {opts.shell ? <AppShell><RoutedErrorBoundary><Comp /></RoutedErrorBoundary></AppShell> : <Comp />}
       </MeGate>
     );
@@ -73,16 +92,20 @@ function protect(Comp: ComponentType, opts: { shell?: boolean; onboarding?: bool
 function HomeRedirect() {
   const { me, isLoading } = useSession();
   if (isLoading) return <Loading />;
-  if (!me) return <Landing />;
+  // Signed-out visitors land on vakilgenius News (user's choice); the product page is at /about.
+  if (!me) return <NewsHomePage />;
   return <Redirect to={me.onboarded ? "/dashboard" : "/onboarding"} />;
 }
 
 const P = {
   onboarding: protect(Onboarding, { onboarding: true }),
+  declaration: protect(DeclarationPage, { declaration: true }), declarationsAdmin: protect(DeclarationsAdmin),
   dashboard: protect(Dashboard), cases: protect(Cases), caseOverview: protect(CaseOverview), accounts: protect(Accounts),
   transactions: protect(Transactions), reconciliation: protect(Reconciliation), ie: protect(IncomeExpenditure), assets: protect(Assets),
-  family: protect(Family), lokayukta: protect(Lokayukta), incomeTax: protect(IncomeTax), queries: protect(Queries), queryDetail: protect(QueryDetail), documents: protect(Documents), documentsLibrary: protect(DocumentsLibrary),
+  family: protect(Family), lokayukta: protect(Lokayukta), incomeTax: protect(IncomeTax), queries: protect(Queries), queryDetail: protect(QueryDetail), documents: protect(Documents), statementReview: protect(StatementReview), documentsLibrary: protect(DocumentsLibrary),
   assistant: protect(Assistant), caseLegal: protect(CaseLegal), reports: protect(Reports), legal: protect(Legal), audit: protect(Audit), billing: protect(Billing), briefs: protect(Briefs), settings: protect(SettingsPage),
+  caseHearings: protect(CaseHearings), casePrep: protect(CasePrep), lawTools: protect(LawTools),
+  firmsAdmin: protect(FirmsAdmin), firm: protect(FirmPage), podcastsAdmin: protect(PodcastsAdmin),
 };
 
 function AppRoutes() {
@@ -94,6 +117,8 @@ function AppRoutes() {
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
             <Route path="/onboarding" component={P.onboarding} />
+            <Route path="/declaration" component={P.declaration} />
+            <Route path="/admin/declarations" component={P.declarationsAdmin} />
             <Route path="/dashboard" component={P.dashboard} />
             <Route path="/cases" component={P.cases} />
             <Route path="/cases/:caseId" component={P.caseOverview} />
@@ -108,18 +133,35 @@ function AppRoutes() {
             <Route path="/cases/:caseId/queries" component={P.queries} />
             <Route path="/cases/:caseId/queries/:queryId" component={P.queryDetail} />
             <Route path="/cases/:caseId/documents" component={P.documents} />
+            <Route path="/cases/:caseId/documents/:documentId/statement" component={P.statementReview} />
             <Route path="/cases/:caseId/assistant" component={CaseAssistantRedirect} />
             <Route path="/cases/:caseId/legal" component={P.caseLegal} />
             <Route path="/cases/:caseId/reports" component={P.reports} />
+            <Route path="/cases/:caseId/hearings" component={P.caseHearings} />
+            <Route path="/cases/:caseId/hearing-prep" component={P.casePrep} />
             <Route path="/documents" component={P.documentsLibrary} />
             <Route path="/documents/:caseId" component={P.documentsLibrary} />
             <Route path="/assistant" component={P.assistant} />
             <Route path="/assistant/:caseId" component={P.assistant} />
             <Route path="/legal" component={P.legal} />
+            <Route path="/tools" component={P.lawTools} />
             <Route path="/audit" component={P.audit} />
             <Route path="/billing" component={P.billing} />
             <Route path="/briefs" component={P.briefs} />
             <Route path="/settings" component={P.settings} />
+            <Route path="/admin/firms" component={P.firmsAdmin} />
+            <Route path="/admin/podcasts" component={P.podcastsAdmin} />
+            <Route path="/podcasts" component={PodcastsPage} />
+            <Route path="/podcasts/:slug" component={PodcastEpisodePage} />
+            <Route path="/about" component={Landing} />
+            <Route path="/news" component={NewsHomePage} />
+            <Route path="/news/court/:court">{() => <NewsListPage mode="court" />}</Route>
+            <Route path="/news/topic/:topic">{() => <NewsListPage mode="topic" />}</Route>
+            <Route path="/news/search">{() => <NewsListPage mode="search" />}</Route>
+            <Route path="/news/:slug" component={NewsStoryPage} />
+            <Route path="/security" component={SecurityPage} />
+            <Route path="/terms" component={LegalNoticePage} />
+            <Route path="/firms/:firmId" component={P.firm} />
             <Route component={NotFound} />
           </Switch>
           <Toaster />

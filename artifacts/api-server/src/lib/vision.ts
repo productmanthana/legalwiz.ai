@@ -1,16 +1,19 @@
 import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 
 /**
  * Vision model used to read scanned pages and pages containing images, tables or charts.
  * Uses the platform OpenAI integration when provisioned, else OPENAI_API_KEY.
  */
 let client: OpenAI | null | undefined;
+/** One model call that takes longer than this is abandoned (and retried), so a stalled call cannot hold a document at "Reading" for good. */
+const CALL_TIMEOUT_MS = Number(process.env.VISION_CALL_TIMEOUT_MS || 240_000);
 export function getClient(): OpenAI | null {
   if (client === undefined) {
     if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY && process.env.AI_INTEGRATIONS_OPENAI_BASE_URL) {
-      client = new OpenAI({ apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY, baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL });
+      client = new OpenAI({ apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY, baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL, timeout: CALL_TIMEOUT_MS, maxRetries: 2 });
     } else if (process.env.OPENAI_API_KEY) {
-      client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: CALL_TIMEOUT_MS, maxRetries: 2 });
     } else {
       client = null;
     }
@@ -67,11 +70,33 @@ If the strip has no readable content return {"text": "", "rows": []}.`;
 
 export type StripRead = { text: string; rows: Record<string, unknown>[] };
 
+/** Runs at most `max` calls at once; the rest wait their turn. */
+function limiter(max: number) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async <T,>(fn: () => Promise<T>): Promise<T> => {
+    if (active >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+    active++;
+    try {
+      return await fn();
+    } finally {
+      active--;
+      waiting.shift()?.();
+    }
+  };
+}
+/** Strip calls per reader running at once across all documents. */
+const limitA = limiter(Number(process.env.VISION_STRIP_CONCURRENCY || 6));
+const limited = limiter(Number(process.env.VISION_STRIP_CONCURRENCY || 6));
+
+/** Name of the first reader's model, recorded with each statement's tally. */
+export const READER_A_MODEL = SCAN_MODEL;
+
 /** Reads one strip of a scanned page into transcribed text plus transaction rows. Throws on API failure. */
-export async function readPageStrip(image: Buffer, mimeType: string, label: string): Promise<StripRead> {
+export async function readPageStrip(image: Buffer, mimeType: string, label: string, hint = ""): Promise<StripRead> {
   const ai = getClient();
   if (!ai) throw new Error("Vision model not configured");
-  const resp = await ai.chat.completions.create({
+  const resp = await limitA(() => ai.chat.completions.create({
     ...modelParams(SCAN_MODEL, 32000),
     response_format: { type: "json_object" },
     messages: [
@@ -80,11 +105,11 @@ export async function readPageStrip(image: Buffer, mimeType: string, label: stri
         role: "user",
         content: [
           { type: "image_url", image_url: { url: `data:${mimeType};base64,${image.toString("base64")}`, detail: "high" } },
-          { type: "text", text: `Read ${label}.` },
+          { type: "text", text: `Read ${label}.${hint ? `\n\n${hint}` : ""}` },
         ],
       },
     ],
-  });
+  }));
   const choice = resp.choices[0];
   if (choice?.finish_reason === "length") throw new Error("the vision model's answer was cut off (page too dense)");
   const out = JSON.parse(choice?.message?.content || "{}") as Partial<StripRead>;
@@ -115,4 +140,76 @@ export async function readPageImage(image: Buffer, mimeType: string, mode: Visio
   const out = resp.choices[0]?.message?.content?.trim();
   if (!out || out === "TEXT_ONLY" || out === "NO_CONTENT") return null;
   return out;
+}
+
+/* ───────────────────────── Second reader ───────────────────────── */
+
+/**
+ * A second, independent reader from a different model maker (Google Gemini). Scanned statement
+ * pages are read by both readers and the two readings are merged and checked against the running
+ * balance, so a row one reader misses is recovered from the other.
+ * Uses the platform Gemini integration when provisioned, else GEMINI_API_KEY.
+ */
+let second: GoogleGenAI | null | undefined;
+function getSecond(): GoogleGenAI | null {
+  if (second === undefined) {
+    if (process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL) {
+      second = new GoogleGenAI({ apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY, httpOptions: { apiVersion: "", baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL, timeout: CALL_TIMEOUT_MS } });
+    } else if (process.env.GEMINI_API_KEY) {
+      second = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { timeout: CALL_TIMEOUT_MS } });
+    } else {
+      second = null;
+    }
+  }
+  return second;
+}
+
+export function secondReaderConfigured(): boolean {
+  return getSecond() !== null;
+}
+
+export const READER_B_MODEL = process.env.SECOND_READER_MODEL || "gemini-4-neon";
+
+const ROWS_PROMPT = `You are an OCR expert for Indian bank statements, passbooks and account ledgers.
+The image is one horizontal strip of a scanned page; neighbouring strips overlap slightly.
+Return JSON: {"rows": Row[]} listing every transaction row in the strip, top to bottom, exactly one entry per printed row:
+Row = {"date": as printed, "ref": cheque/reference/tran id as printed or "", "particulars": as printed, "debit": number|null, "credit": number|null, "balance": number|null, "kind": "txn"|"brought_forward"|"carried_forward"|"total"}
+- Put each amount under the column it is printed in (Debit/Withdrawal vs Credit/Deposit), judged by its horizontal position. When headers are not visible, the usual order is Date, Ref, Particulars, Debit, Credit, Balance.
+- Amounts are plain numbers without commas or currency (1,23,456.70 -> 123456.7). Balance is negative when marked DR/Dr/OD, positive for CR or unmarked.
+- "Brought Forward", opening balance, "Carried Forward", page totals and grand totals use the matching kind, never "txn".
+- Particulars wrapped onto a second line belong to the same row.
+- Copy every digit exactly as printed. Skip a row only when the strip edge cuts through it so it cannot be read fully (the neighbouring strip has it). Never invent, repeat or merge rows.
+- Return {"rows": []} when the strip has no transaction ledger.`;
+
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Transaction rows of one strip as read by the second reader. Retries rate limits and server errors; throws when it still fails. */
+export async function readStripRowsSecond(image: Buffer, mimeType: string, label: string, hint = ""): Promise<Record<string, unknown>[]> {
+  const ai = getSecond();
+  if (!ai) throw new Error("Second reader not configured");
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      const resp = await limited(() =>
+        ai.models.generateContent({
+          model: READER_B_MODEL,
+          contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: image.toString("base64") } }, { text: `Read ${label}.${hint ? `\n\n${hint}` : ""}` }] }],
+          config: { systemInstruction: ROWS_PROMPT, responseMimeType: "application/json", temperature: 0 },
+        }),
+      );
+      const text = (resp.text ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+      const out = JSON.parse(text || "{}") as { rows?: unknown } | unknown[];
+      const rows = Array.isArray(out) ? out : out.rows;
+      return Array.isArray(rows) ? (rows.filter((r) => r && typeof r === "object") as Record<string, unknown>[]) : [];
+    } catch (err) {
+      lastError = err;
+      const status = (err as { status?: number })?.status;
+      const retry = err instanceof SyntaxError || status === undefined || status === 429 || status >= 500;
+      if (!retry || attempt === 5) break;
+      // Rate limits ease within a minute; wait longer each time (2, 4, 8, 16, 32 s).
+      await sleep(2000 * 2 ** attempt);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }

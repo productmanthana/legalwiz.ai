@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { db, latestBriefsTable } from "@workspace/db";
-import { kanoonConfigured, searchKanoon } from "./indianKanoon";
+import { aiConfigured, completeJson } from "./ai";
+import { cachedAnswer, getKanoonDocument, kanoonConfigured, searchKanoon } from "./indianKanoon";
 
 /**
  * The home-page feed: the latest judgment of the visitor's own High Court, the latest
@@ -54,6 +55,10 @@ export type FeedJudgment = {
   date: string | null;
   url: string;
   summary: string | null;
+  outcome: string | null;
+  issue: string | null;
+  holding: string | null;
+  law: string | null;
   /** The exact Indian Kanoon query that produced this judgment. */
   query: string;
 };
@@ -79,22 +84,81 @@ export type LatestFeed = {
 };
 
 const CACHE_MS = 30 * 60 * 1000;
-const cache = new Map<string, { at: number; data: LatestFeed }>();
+/** A feed built while a summary was still being written is kept only briefly, so the summary shows soon. */
+const PENDING_CACHE_MS = 45 * 1000;
+const SUMMARY_WAIT_MS = 2500;
+const cache = new Map<string, { at: number; ttl: number; data: LatestFeed }>();
+
+export type JudgmentBrief = {
+  outcome: string | null;
+  issue: string | null;
+  holding: string | null;
+  law: string | null;
+};
+
+/** Takes the opening (facts/issue) and closing (holding/operative order) of a judgment for summarisation. */
+function excerptForSummary(text: string): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= 9500) return clean;
+  return `${clean.slice(0, 5000)}\n...\n${clean.slice(-4500)}`;
+}
+
+/** Produces a one-glance summary (outcome, issue, holding, key provision) cached per judgment. */
+export async function summarizeJudgment(tid: string, title: string, court: string): Promise<JudgmentBrief | null> {
+  if (!aiConfigured()) return null;
+  try {
+    return await cachedAnswer<JudgmentBrief>(`latest-feed-brief:v1:${tid}`, "feed_judgment_summary", async () => {
+      const { doc } = await getKanoonDocument(tid);
+      const out = await completeJson<{ outcome?: string; issue?: string; holding?: string; law?: string | null }>(
+        `You write ultra-concise, plain-English legal summaries for a small homepage card so a reader understands a court judgment in one glance.
+Return ONLY valid JSON with these exact keys:
+- "outcome": 2 to 4 words stating the court's final order (e.g. "Appeal Dismissed", "Bail Granted", "Petition Allowed", "FIR Quashed", "Conviction Upheld", "Matter Remanded", "Order Passed").
+- "issue": One crisp sentence (max 18 words) explaining what the dispute or petition is about.
+- "holding": One or two crisp sentences (max 32 words) stating what the court decided and the main reason.
+- "law": Short statute or section label if central (max 28 chars, e.g. "S. 482 CrPC", "Art. 226 · Service", "S. 138 NI Act"), or null.
+
+Rules:
+- Use ONLY facts explicitly present in the judgment text. Never invent facts, outcomes, or sections.
+- Never copy court header boilerplate ("THIS APPEAL HAVING BEEN HEARD AND RESERVED FOR JUDGMENT...").
+- Plain English, sentence case, no markdown, no bullet symbols.`,
+        `Case: ${title}\nCourt: ${court}\n\nJudgment text:\n${excerptForSummary(doc.text)}`,
+      );
+      const trim = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+      return {
+        outcome: trim(out.outcome, 40),
+        issue: trim(out.issue, 180),
+        holding: trim(out.holding, 280),
+        law: trim(out.law, 40),
+      };
+    });
+  } catch {
+    return null;
+  }
+}
 
 /** One latest judgment for a court code, newest first. */
-async function latestFor(doctypes: string, court: string, fallbackCourt: string): Promise<FeedJudgment | null> {
+async function latestFor(doctypes: string, court: string, fallbackCourt: string): Promise<{ j: FeedJudgment; pending: boolean } | null> {
   const query = `judgment doctypes:${doctypes} sortby:mostrecent`;
   const r = await searchKanoon("judgment", { filters: { doctypes, sortBy: "mostrecent" } });
   const first = r.results.find((x) => x.date) ?? r.results[0];
   if (!first) return null;
-  return {
-    court: first.court || fallbackCourt || court,
+  const resolvedCourt = first.court || fallbackCourt || court;
+  // The card must appear quickly: wait briefly for the summary, otherwise show the judgment now and
+  // let the summary finish in the background (it is cached, so the next load has it).
+  const summary = summarizeJudgment(first.tid, first.title, resolvedCourt);
+  const brief = await Promise.race([summary, new Promise<undefined>((r) => setTimeout(() => r(undefined), SUMMARY_WAIT_MS))]);
+  return { pending: brief === undefined, j: {
+    court: resolvedCourt,
     title: first.title,
     date: first.date,
     url: first.url,
-    summary: first.summary,
+    summary: brief?.holding ?? first.summary,
+    outcome: brief?.outcome ?? null,
+    issue: brief?.issue ?? null,
+    holding: brief?.holding ?? null,
+    law: brief?.law ?? null,
     query,
-  };
+  } };
 }
 
 export async function latestFeed(state?: string | null): Promise<LatestFeed> {
@@ -103,7 +167,18 @@ export async function latestFeed(state?: string | null): Promise<LatestFeed> {
   // but not the briefs written for them.
   const key = (match?.state ?? "all").toLowerCase();
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) return { ...hit.data, state: match?.state ?? null };
+  if (hit && Date.now() - hit.at < hit.ttl) return { ...hit.data, state: match?.state ?? null };
+  const running = inflight.get(key);
+  if (running) return running;
+  const p = buildFeed(match, key, hit?.data ?? null).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+const inflight = new Map<string, Promise<LatestFeed>>();
+
+async function buildFeed(match: ReturnType<typeof courtForState>, key: string, stale: LatestFeed | null): Promise<LatestFeed> {
+  let pending = false;
 
   const judgments: FeedJudgment[] = [];
   const queries: string[] = [];
@@ -113,18 +188,29 @@ export async function latestFeed(state?: string | null): Promise<LatestFeed> {
     notice = "Indian Kanoon is not configured, so live judgments cannot be listed right now.";
   } else {
     try {
-      if (match) {
-        const hc = await latestFor(match.doctypes, match.court, match.court);
-        if (hc) { judgments.push(hc); queries.push(hc.query); }
-      } else {
-        // No state chosen or detected: lead with the newest judgment from any High Court.
-        const hc = await latestFor("highcourts", "High Courts", "High Courts");
-        if (hc) { judgments.push(hc); queries.push(hc.query); }
+      // Each court is fetched on its own, so one slow or failed court does not blank the card.
+      const [hc, sc] = await Promise.allSettled([
+        match
+          ? latestFor(match.doctypes, match.court, match.court)
+          : latestFor("highcourts", "High Courts", "High Courts"),
+        latestFor("supremecourt", "Supreme Court of India", "Supreme Court of India"),
+      ]);
+      for (const r of [hc, sc]) {
+        if (r.status !== "fulfilled" || !r.value) continue;
+        judgments.push(r.value.j);
+        queries.push(r.value.j.query);
+        if (r.value.pending) pending = true;
       }
-      const sc = await latestFor("supremecourt", "Supreme Court of India", "Supreme Court of India");
-      if (sc) { judgments.push(sc); queries.push(sc.query); }
+      if (hc.status === "rejected" || sc.status === "rejected") {
+        pending = true;
+        // Keep the last good judgments for this state rather than showing nothing.
+        if (!judgments.length && stale?.judgments.length) judgments.push(...stale.judgments);
+        else if (!judgments.length) notice = "The latest judgments could not be fetched from Indian Kanoon right now.";
+      }
     } catch {
-      notice = "The latest judgments could not be fetched from Indian Kanoon right now.";
+      pending = true;
+      if (stale?.judgments.length) judgments.push(...stale.judgments);
+      else notice = "The latest judgments could not be fetched from Indian Kanoon right now.";
     }
   }
 
@@ -150,6 +236,6 @@ export async function latestFeed(state?: string | null): Promise<LatestFeed> {
     fetchedAt: new Date().toISOString(),
     notice,
   };
-  cache.set(key, { at: Date.now(), data });
+  cache.set(key, { at: Date.now(), ttl: pending ? PENDING_CACHE_MS : CACHE_MS, data });
   return data;
 }

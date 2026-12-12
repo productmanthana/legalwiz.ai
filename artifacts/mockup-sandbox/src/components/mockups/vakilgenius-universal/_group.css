@@ -1,0 +1,29 @@
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+.vg-root {
+  --vg-bg: #f6f8fb;
+  --vg-card: #fdfefe;
+  --vg-ink: #141d35;
+  --vg-muted: #5d6982;
+  --vg-border: #dce2ec;
+  --vg-navy: #172a54;
+  --vg-sidebar: #101b36;
+  --vg-sidebar-border: #1e2d52;
+  --vg-sidebar-accent: #1c2c52;
+  --vg-teal: #1d9a8c;
+  --vg-teal-bright: #2bb3a3;
+  --vg-brass: #b08128;
+  --vg-danger: #c73e3a;
+  font-family: 'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--vg-bg);
+  color: var(--vg-ink);
+}
+
+.vg-display {
+  font-family: 'Newsreader', Georgia, serif;
+}
+
+.vg-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}

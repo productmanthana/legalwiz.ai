@@ -27,10 +27,10 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader eyebrow="Account" title="Settings" description="Your profile and the honest state of the services vakilgenius.ai relies on." />
-      <div className="grid lg:grid-cols-[1.2fr_1fr] gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-5">
         <Panel title="Profile" actions={<SavedTick show={saved} />}>
           {me.isLoading ? <LoadingRows rows={4} /> : me.isError ? <ErrorState error={me.error} onRetry={() => me.refetch()} /> : (
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Display name"><Input value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} data-testid="input-display-name" /></Field>
               <Field label="Email"><Input value={me.data?.email ?? ""} disabled /></Field>
               <Field label="Organisation"><Input value={f.organisation} onChange={(e) => setF({ ...f, organisation: e.target.value })} data-testid="input-organisation" /></Field>

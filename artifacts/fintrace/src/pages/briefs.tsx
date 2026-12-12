@@ -104,34 +104,34 @@ function BriefsPage() {
             <div className="font-semibold">{editing ? "Edit brief" : "New brief"}</div>
             <button type="button" onClick={() => { setDraft(null); setEditing(null); }} aria-label="Close"><X className="h-4 w-4 text-muted-foreground" /></button>
           </div>
-          <div className="grid gap-3">
-            <label className="grid gap-1 text-xs text-muted-foreground">Headline
+          <div className="grid grid-cols-1 gap-3">
+            <label className="grid grid-cols-1 gap-1 text-xs text-muted-foreground">Headline
               <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Supreme Court settles the margin in DA cases" data-testid="input-brief-title" />
             </label>
-            <label className="grid gap-1 text-xs text-muted-foreground">Summary (optional)
+            <label className="grid grid-cols-1 gap-1 text-xs text-muted-foreground">Summary (optional)
               <Textarea rows={2} value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} placeholder="One or two lines a reader can scan." data-testid="input-brief-summary" />
             </label>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <label className="grid gap-1 text-xs text-muted-foreground">Link (optional)
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="grid grid-cols-1 gap-1 text-xs text-muted-foreground">Link (optional)
                 <Input value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} placeholder="https://" data-testid="input-brief-url" />
               </label>
-              <label className="grid gap-1 text-xs text-muted-foreground">Court or source (optional)
+              <label className="grid grid-cols-1 gap-1 text-xs text-muted-foreground">Court or source (optional)
                 <Input value={draft.court} onChange={(e) => setDraft({ ...draft, court: e.target.value })} placeholder="Karnataka High Court" data-testid="input-brief-court" />
               </label>
-              <label className="grid gap-1 text-xs text-muted-foreground">Show to
+              <label className="grid grid-cols-1 gap-1 text-xs text-muted-foreground">Show to
                 <select className={nativeSelect} value={draft.state} onChange={(e) => setDraft({ ...draft, state: e.target.value })} data-testid="select-brief-state">
                   <option value="">Everyone (all India)</option>
                   {states.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </label>
-              <label className="grid gap-1 text-xs text-muted-foreground">Date (optional)
+              <label className="grid grid-cols-1 gap-1 text-xs text-muted-foreground">Date (optional)
                 <Input type="date" value={draft.publishedOn} onChange={(e) => setDraft({ ...draft, publishedOn: e.target.value })} data-testid="input-brief-date" />
               </label>
             </div>
             <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
               <input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} data-testid="checkbox-brief-active" /> Live on the home page
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button onClick={save} disabled={busy || !draft.title.trim()} data-testid="button-save-brief">{busy ? "Saving…" : editing ? "Save changes" : "Add brief"}</Button>
               <Button variant="outline" onClick={() => { setDraft(null); setEditing(null); }}>Cancel</Button>
             </div>
@@ -142,7 +142,7 @@ function BriefsPage() {
       {!rows ? <LoadingRows rows={4} /> : !rows.length ? (
         <Notice>No briefs yet. The home page still shows the latest Karnataka (or the visitor's own High Court) and Supreme Court judgments from Indian Kanoon.</Notice>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {rows.map((b) => (
             <div key={b.id} className="rounded-lg border bg-card p-4 flex items-start justify-between gap-4" data-testid={`brief-${b.id}`}>
               <div className="min-w-0">

@@ -3,14 +3,23 @@ import { FileText, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-type DraftType = { id: string; name: string; category: string; forum: string; basis: string };
+export type DraftType = { id: string; name: string; category: string; forum: string; basis: string };
 type Library = { categories: string[]; types: DraftType[] };
 
 /**
  * The papers a chamber drafts, grouped by area of practice. Picking one fills the composer with a
  * request for that document, so the assistant writes the complete paper rather than a note about it.
  */
-export function DraftPicker({ onPick, disabled }: { onPick: (text: string) => void; disabled?: boolean }) {
+/** The full request sent to the assistant for a picked paper plus whatever facts the user typed. */
+export function draftRequest(t: DraftType, facts: string, general: boolean): string {
+  const f = facts.trim();
+  const base = general
+    ? `Prepare a complete ${t.name} (${t.basis}). Write the document itself, ready to file, with every mandatory part of that paper. Where I have not given a particular, write [to be inserted: <particular>] instead of leaving it out.`
+    : `Draft a complete ${t.name} (${t.basis}) for this case. Write the document itself, ready to file, with every mandatory part of that paper. Where the case record does not supply a particular, write [to be inserted: <particular>] instead of leaving it out.`;
+  return f ? `${base}\n\nFacts and instructions:\n${f}` : base;
+}
+
+export function DraftPicker({ onPick, disabled }: { onPick: (t: DraftType) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [lib, setLib] = useState<Library | null>(null);
   const [failed, setFailed] = useState(false);
@@ -19,7 +28,7 @@ export function DraftPicker({ onPick, disabled }: { onPick: (text: string) => vo
   useEffect(() => {
     if (!open || lib || failed) return;
     let live = true;
-    fetch("/api/draft-library", { credentials: "include" })
+    fetch(`${import.meta.env.BASE_URL}api/draft-library`, { credentials: "include" })
       .then((r) => (r.ok ? (r.json() as Promise<Library>) : Promise.reject(new Error(String(r.status)))))
       .then((d) => { if (live) setLib(d); })
       .catch(() => { if (live) setFailed(true); });
@@ -38,17 +47,15 @@ export function DraftPicker({ onPick, disabled }: { onPick: (text: string) => vo
   }, [lib, q]);
 
   const pick = (t: DraftType) => {
-    onPick(
-      `Draft a complete ${t.name} (${t.basis}) for this case. Write the document itself, ready to file, with every mandatory part of that paper. Where the case record does not supply a particular, write [to be inserted: <particular>] instead of leaving it out.`,
-    );
+    onPick(t);
     setOpen(false);
     setQ("");
   };
 
   return (
     <div className="relative">
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen((v) => !v)} disabled={disabled} data-testid="button-draft-picker">
-        <FileText /> Draft a document
+      <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-muted-foreground hover:text-foreground" onClick={() => setOpen((v) => !v)} disabled={disabled} data-testid="button-draft-picker">
+        <FileText className="h-4 w-4" /> Draft a document
       </Button>
       {open && (
         <div className="absolute bottom-full left-0 z-20 mb-2 w-[min(560px,calc(100vw-2rem))] rounded-lg border bg-card shadow-lg" data-testid="panel-draft-picker">
@@ -57,7 +64,7 @@ export function DraftPicker({ onPick, disabled }: { onPick: (text: string) => vo
             <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search plaint, bail, appeal, notice, deed…" className="h-8 border-0 shadow-none focus-visible:ring-0" data-testid="input-draft-search" />
             <button type="button" onClick={() => setOpen(false)} aria-label="Close"><X className="h-4 w-4 text-muted-foreground" /></button>
           </div>
-          <div className="max-h-80 overflow-y-auto p-2">
+          <div className="thin-scroll max-h-80 overflow-y-auto p-2">
             {failed ? <p className="p-3 text-sm text-muted-foreground">The document library could not be loaded.</p>
               : !lib ? <p className="p-3 text-sm text-muted-foreground">Loading…</p>
               : !groups.length ? <p className="p-3 text-sm text-muted-foreground">No document matches that search.</p>

@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "N0L2OednYfZI1PfPy_H_1"
+uri = "file://podcast/vakilgenius-podcast-script.docx"
+type = "word_document"
+title = "vakilgenius.ai podcast script"
+description = "Two advocates discussing the app, about 12–14 minutes, for Google NotebookLM."
+logical_id = "b0eca240-1701-445c-bb77-e52aad0135de"
+content_hash = "sha256:29a8009d164ac82e243f875671aba786ead15d867f5229041a09784f8c06cd06"
+size = 14833
+mtime_ms = 1796890652296
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:5b9928df-1b46-468a-ad85-9d3564a23929/b0eca240-1701-445c-bb77-e52aad0135de/613cfbe5-7edc-4da2-bd58-40272673ba3b"
+storage_version_token = "1796890661297001"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

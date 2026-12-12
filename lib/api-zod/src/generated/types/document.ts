@@ -7,6 +7,7 @@
  */
 import type { DocumentCategory } from './documentCategory';
 import type { DocumentIndexStatus } from './documentIndexStatus';
+import type { StatementSummary } from './statementSummary';
 
 export interface Document {
   id: number;
@@ -38,6 +39,11 @@ export interface Document {
      */
   indexMethod?: string | null;
   indexedPages?: number;
+  /**
+     * While reading: how far it has got, e.g. Read 3 of 8 pages
+     * @nullable
+     */
+  indexProgress?: string | null;
   /** Pages read by the vision model (scanned or containing images) */
   visionPages?: number;
   indexedChunks?: number;
@@ -45,5 +51,12 @@ export interface Document {
   indexError?: string | null;
   /** @nullable */
   indexedAt?: string | null;
+  /**
+     * Bank account the statement rows are sent to as soon as reading finishes
+     * @nullable
+     */
+  importAccountId?: number | null;
+  /** Result of reading this document as a bank statement; null when it has no statement rows */
+  statement?: StatementSummary | null;
   createdAt: string;
 }

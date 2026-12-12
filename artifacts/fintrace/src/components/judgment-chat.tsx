@@ -1,3 +1,4 @@
+import { LegalAgentStatus } from "@/components/legal-agent-status";
 import { useEffect, useRef, useState } from "react";
 import { Send, Loader2, Scale, ExternalLink, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils";
 export type JudgmentContext = { title: string; court?: string | null; date?: string | null; url?: string | null; summary?: string | null };
 type Msg = { role: "user" | "assistant"; content: string; sources?: { title: string; url: string }[] };
 
-/** Chat about court judgments with live internet search; follow-up questions keep the conversation. */
+/** Chat about court judgments with live search; follow-up questions keep the conversation. */
 export function JudgmentChat({ judgment, prompts, className }: { judgment?: JudgmentContext; prompts: string[]; className?: string }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -40,9 +41,9 @@ export function JudgmentChat({ judgment, prompts, className }: { judgment?: Judg
     <div className={cn("flex flex-col min-h-0", className)}>
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {!msgs.length && !busy && (
-          <div className="h-full grid place-items-center text-center">
+          <div className="h-full grid grid-cols-1 place-items-center text-center">
             <div><Scale className="h-8 w-8 mx-auto text-[hsl(var(--teal))]" />
-              <p className="text-sm text-muted-foreground max-w-md mt-2">Ask anything about {judgment ? "this judgment" : "court judgments"}. Answers search the internet, including recent rulings. Ask follow-up questions as needed.</p>
+              <p className="text-sm text-muted-foreground max-w-md mt-2">Ask anything about {judgment ? "this judgment" : "court judgments"}. Answers search vakilgenius, including recent rulings. Ask follow-up questions as needed.</p>
               <div className="flex flex-wrap justify-center gap-2 mt-4 max-w-lg">{prompts.map((p) => <button key={p} onClick={() => send(p)} className="text-xs rounded-full border px-3 py-1.5 hover:border-primary hover:text-primary" data-testid="button-judgment-prompt">{p}</button>)}</div>
             </div>
           </div>
@@ -58,7 +59,7 @@ export function JudgmentChat({ judgment, prompts, className }: { judgment?: Judg
             </div>
           </div>
         ))}
-        {busy && <div className="flex"><div className="rounded-lg border bg-muted/60 px-3.5 py-2.5 text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" />Searching the internet and reading judgments… this can take up to a minute</div></div>}
+        {busy && <div className="flex"><LegalAgentStatus status="Searching vakilgenius for judgments" /></div>}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div ref={end} />
       </div>

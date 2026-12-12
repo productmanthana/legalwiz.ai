@@ -21,12 +21,26 @@ export const signUpBodyPasswordMax = 200;
 
 export const signUpBodyDisplayNameMax = 120;
 
+export const signUpBodyFirmNameMax = 160;
+
+export const signUpBodyMobileMin = 7;
+export const signUpBodyMobileMax = 20;
+
+export const signUpBodyBarEnrolmentMax = 60;
+
+export const signUpBodyCityMax = 80;
+
 
 
 export const SignUpBody = zod.object({
   "email": zod.email(),
   "password": zod.string().min(signUpBodyPasswordMin).max(signUpBodyPasswordMax),
-  "displayName": zod.string().min(1).max(signUpBodyDisplayNameMax).optional()
+  "displayName": zod.string().min(1).max(signUpBodyDisplayNameMax),
+  "firmName": zod.string().min(1).max(signUpBodyFirmNameMax),
+  "mobile": zod.string().min(signUpBodyMobileMin).max(signUpBodyMobileMax),
+  "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer']),
+  "barEnrolment": zod.string().max(signUpBodyBarEnrolmentMax).optional(),
+  "city": zod.string().max(signUpBodyCityMax).optional()
 })
 
 export const SignUpResponse = zod.object({
@@ -38,7 +52,23 @@ export const SignUpResponse = zod.object({
   "canViewAudit": zod.boolean().optional().describe('True for the audit administrator, who sees every user\'s audit history'),
   "isSuperAdmin": zod.boolean().optional().describe('True for the two platform super admins, who alone see legal-search spend and billing'),
   "organisation": zod.string().nullish(),
-  "onboarded": zod.boolean()
+  "onboarded": zod.boolean(),
+  "mobile": zod.string().nullish(),
+  "barEnrolment": zod.string().nullish(),
+  "city": zod.string().nullish(),
+  "isFirmAdmin": zod.boolean(),
+  "firm": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "hasLogo": zod.boolean(),
+  "logoUrl": zod.string().nullable().describe('Path under the API base, e.g. firms/3/logo'),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.iso.datetime({"offset":true})
+}),zod.null()])
 })
 
 
@@ -56,7 +86,23 @@ export const SignInResponse = zod.object({
   "canViewAudit": zod.boolean().optional().describe('True for the audit administrator, who sees every user\'s audit history'),
   "isSuperAdmin": zod.boolean().optional().describe('True for the two platform super admins, who alone see legal-search spend and billing'),
   "organisation": zod.string().nullish(),
-  "onboarded": zod.boolean()
+  "onboarded": zod.boolean(),
+  "mobile": zod.string().nullish(),
+  "barEnrolment": zod.string().nullish(),
+  "city": zod.string().nullish(),
+  "isFirmAdmin": zod.boolean(),
+  "firm": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "hasLogo": zod.boolean(),
+  "logoUrl": zod.string().nullable().describe('Path under the API base, e.g. firms/3/logo'),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.iso.datetime({"offset":true})
+}),zod.null()])
 })
 
 
@@ -72,15 +118,42 @@ export const GetMeResponse = zod.object({
   "canViewAudit": zod.boolean().optional().describe('True for the audit administrator, who sees every user\'s audit history'),
   "isSuperAdmin": zod.boolean().optional().describe('True for the two platform super admins, who alone see legal-search spend and billing'),
   "organisation": zod.string().nullish(),
-  "onboarded": zod.boolean()
+  "onboarded": zod.boolean(),
+  "mobile": zod.string().nullish(),
+  "barEnrolment": zod.string().nullish(),
+  "city": zod.string().nullish(),
+  "isFirmAdmin": zod.boolean(),
+  "firm": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "hasLogo": zod.boolean(),
+  "logoUrl": zod.string().nullable().describe('Path under the API base, e.g. firms/3/logo'),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.iso.datetime({"offset":true})
+}),zod.null()])
 })
+
+
+export const updateMeBodyMobileMax = 20;
+
+export const updateMeBodyBarEnrolmentMax = 60;
+
+export const updateMeBodyCityMax = 80;
+
 
 
 export const UpdateMeBody = zod.object({
   "displayName": zod.string().optional(),
   "workspace": zod.enum(['client', 'investigation']).optional(),
   "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer']).optional(),
-  "organisation": zod.string().nullish()
+  "organisation": zod.string().nullish(),
+  "mobile": zod.string().max(updateMeBodyMobileMax).nullish(),
+  "barEnrolment": zod.string().max(updateMeBodyBarEnrolmentMax).nullish(),
+  "city": zod.string().max(updateMeBodyCityMax).nullish()
 })
 
 export const UpdateMeResponse = zod.object({
@@ -92,8 +165,642 @@ export const UpdateMeResponse = zod.object({
   "canViewAudit": zod.boolean().optional().describe('True for the audit administrator, who sees every user\'s audit history'),
   "isSuperAdmin": zod.boolean().optional().describe('True for the two platform super admins, who alone see legal-search spend and billing'),
   "organisation": zod.string().nullish(),
-  "onboarded": zod.boolean()
+  "onboarded": zod.boolean(),
+  "mobile": zod.string().nullish(),
+  "barEnrolment": zod.string().nullish(),
+  "city": zod.string().nullish(),
+  "isFirmAdmin": zod.boolean(),
+  "firm": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "hasLogo": zod.boolean(),
+  "logoUrl": zod.string().nullable().describe('Path under the API base, e.g. firms/3/logo'),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.iso.datetime({"offset":true})
+}),zod.null()])
 })
+
+
+export const ListFirmsResponseItem = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "hasLogo": zod.boolean(),
+  "logoUrl": zod.string().nullable().describe('Path under the API base, e.g. firms/3/logo'),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.iso.datetime({"offset":true})
+}).and(zod.object({
+  "userCount": zod.int(),
+  "caseCount": zod.int(),
+  "admins": zod.array(zod.string())
+}))
+export const ListFirmsResponse = zod.array(ListFirmsResponseItem)
+
+
+export const createFirmBodyNameMax = 160;
+
+export const createFirmBodyAddressMax = 400;
+
+export const createFirmBodyPhoneMax = 20;
+
+export const createFirmBodyEmailMax = 200;
+
+export const createFirmBodyCityMax = 80;
+
+export const createFirmBodyAdminPasswordMin = 8;
+export const createFirmBodyAdminPasswordMax = 200;
+
+export const createFirmBodyAdminDisplayNameMax = 120;
+
+export const createFirmBodyAdminMobileMax = 20;
+
+export const createFirmBodyAdminBarEnrolmentMax = 60;
+
+export const createFirmBodyAdminCityMax = 80;
+
+
+
+export const CreateFirmBody = zod.object({
+  "name": zod.string().min(1).max(createFirmBodyNameMax),
+  "address": zod.string().max(createFirmBodyAddressMax).optional(),
+  "phone": zod.string().max(createFirmBodyPhoneMax).optional(),
+  "email": zod.string().max(createFirmBodyEmailMax).optional(),
+  "city": zod.string().max(createFirmBodyCityMax).optional(),
+  "admin": zod.object({
+  "email": zod.email(),
+  "password": zod.string().min(createFirmBodyAdminPasswordMin).max(createFirmBodyAdminPasswordMax),
+  "displayName": zod.string().min(1).max(createFirmBodyAdminDisplayNameMax),
+  "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer']),
+  "mobile": zod.string().max(createFirmBodyAdminMobileMax).optional(),
+  "barEnrolment": zod.string().max(createFirmBodyAdminBarEnrolmentMax).optional(),
+  "city": zod.string().max(createFirmBodyAdminCityMax).optional(),
+  "isFirmAdmin": zod.boolean().optional()
+})
+})
+
+export const CreateFirmResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "hasLogo": zod.boolean(),
+  "logoUrl": zod.string().nullable().describe('Path under the API base, e.g. firms/3/logo'),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+export const GetFirmParams = zod.object({
+  "firmId": zod.coerce.number().int()
+})
+
+export const GetFirmResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "hasLogo": zod.boolean(),
+  "logoUrl": zod.string().nullable().describe('Path under the API base, e.g. firms/3/logo'),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+export const UpdateFirmParams = zod.object({
+  "firmId": zod.coerce.number().int()
+})
+
+export const updateFirmBodyNameMax = 160;
+
+export const updateFirmBodyAddressMax = 400;
+
+export const updateFirmBodyPhoneMax = 20;
+
+export const updateFirmBodyEmailMax = 200;
+
+export const updateFirmBodyCityMax = 80;
+
+
+
+export const UpdateFirmBody = zod.object({
+  "name": zod.string().min(1).max(updateFirmBodyNameMax).optional(),
+  "address": zod.string().max(updateFirmBodyAddressMax).nullish(),
+  "phone": zod.string().max(updateFirmBodyPhoneMax).nullish(),
+  "email": zod.string().max(updateFirmBodyEmailMax).nullish(),
+  "city": zod.string().max(updateFirmBodyCityMax).nullish(),
+  "status": zod.enum(['active', 'suspended']).optional().describe('Super admin only'),
+  "logoObjectPath": zod.string().nullish().describe('Object path of an uploaded logo image; null removes the logo')
+})
+
+export const UpdateFirmResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "hasLogo": zod.boolean(),
+  "logoUrl": zod.string().nullable().describe('Path under the API base, e.g. firms/3/logo'),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+export const ListFirmUsersParams = zod.object({
+  "firmId": zod.coerce.number().int()
+})
+
+export const ListFirmUsersResponseItem = zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "displayName": zod.string(),
+  "role": zod.string(),
+  "mobile": zod.string().nullable(),
+  "barEnrolment": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "isFirmAdmin": zod.boolean(),
+  "isSuperAdmin": zod.boolean(),
+  "isActive": zod.boolean(),
+  "firmId": zod.int().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+export const ListFirmUsersResponse = zod.array(ListFirmUsersResponseItem)
+
+
+export const CreateFirmUserParams = zod.object({
+  "firmId": zod.coerce.number().int()
+})
+
+export const createFirmUserBodyPasswordMin = 8;
+export const createFirmUserBodyPasswordMax = 200;
+
+export const createFirmUserBodyDisplayNameMax = 120;
+
+export const createFirmUserBodyMobileMax = 20;
+
+export const createFirmUserBodyBarEnrolmentMax = 60;
+
+export const createFirmUserBodyCityMax = 80;
+
+
+
+export const CreateFirmUserBody = zod.object({
+  "email": zod.email(),
+  "password": zod.string().min(createFirmUserBodyPasswordMin).max(createFirmUserBodyPasswordMax),
+  "displayName": zod.string().min(1).max(createFirmUserBodyDisplayNameMax),
+  "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer']),
+  "mobile": zod.string().max(createFirmUserBodyMobileMax).optional(),
+  "barEnrolment": zod.string().max(createFirmUserBodyBarEnrolmentMax).optional(),
+  "city": zod.string().max(createFirmUserBodyCityMax).optional(),
+  "isFirmAdmin": zod.boolean().optional()
+})
+
+export const CreateFirmUserResponse = zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "displayName": zod.string(),
+  "role": zod.string(),
+  "mobile": zod.string().nullable(),
+  "barEnrolment": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "isFirmAdmin": zod.boolean(),
+  "isSuperAdmin": zod.boolean(),
+  "isActive": zod.boolean(),
+  "firmId": zod.int().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+export const UpdateFirmUserParams = zod.object({
+  "userId": zod.coerce.number().int()
+})
+
+export const updateFirmUserBodyDisplayNameMax = 120;
+
+export const updateFirmUserBodyMobileMax = 20;
+
+export const updateFirmUserBodyBarEnrolmentMax = 60;
+
+export const updateFirmUserBodyCityMax = 80;
+
+export const updateFirmUserBodyPasswordMin = 8;
+export const updateFirmUserBodyPasswordMax = 200;
+
+
+
+export const UpdateFirmUserBody = zod.object({
+  "displayName": zod.string().min(1).max(updateFirmUserBodyDisplayNameMax).optional(),
+  "role": zod.enum(['individual', 'advocate', 'chartered_accountant', 'investigation_officer']).optional(),
+  "mobile": zod.string().max(updateFirmUserBodyMobileMax).nullish(),
+  "barEnrolment": zod.string().max(updateFirmUserBodyBarEnrolmentMax).nullish(),
+  "city": zod.string().max(updateFirmUserBodyCityMax).nullish(),
+  "isFirmAdmin": zod.boolean().optional(),
+  "isActive": zod.boolean().optional(),
+  "isSuperAdmin": zod.boolean().optional().describe('Super admin only'),
+  "password": zod.string().min(updateFirmUserBodyPasswordMin).max(updateFirmUserBodyPasswordMax).optional().describe('Sets a new password')
+})
+
+export const UpdateFirmUserResponse = zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "displayName": zod.string(),
+  "role": zod.string(),
+  "mobile": zod.string().nullable(),
+  "barEnrolment": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "isFirmAdmin": zod.boolean(),
+  "isSuperAdmin": zod.boolean(),
+  "isActive": zod.boolean(),
+  "firmId": zod.int().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+/**
+ * @summary Published episodes (public)
+ */
+export const ListPodcastsResponseItem = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "question": zod.string().nullable(),
+  "youtubeId": zod.string().nullable(),
+  "mediaUrl": zod.string().nullable().describe('Path under the API base, e.g. podcasts/3/media'),
+  "mediaType": zod.string().nullable(),
+  "coverUrl": zod.string().nullable().describe('Full image URL or a path under the API base'),
+  "videoStatus": zod.string().nullish().describe('Cover + audio merged into a video - making, ready or failed'),
+  "videoError": zod.string().nullish(),
+  "guests": zod.string().nullable(),
+  "category": zod.string().nullable(),
+  "durationMinutes": zod.int().nullable(),
+  "published": zod.boolean(),
+  "publishedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "views": zod.int(),
+  "likes": zod.int(),
+  "comments": zod.int(),
+  "liked": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+export const ListPodcastsResponse = zod.array(ListPodcastsResponseItem)
+
+
+/**
+ * @summary One published episode with its visible comments (public)
+ */
+export const GetPodcastParams = zod.object({
+  "slug": zod.coerce.string()
+})
+
+export const GetPodcastResponse = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "question": zod.string().nullable(),
+  "youtubeId": zod.string().nullable(),
+  "mediaUrl": zod.string().nullable().describe('Path under the API base, e.g. podcasts/3/media'),
+  "mediaType": zod.string().nullable(),
+  "coverUrl": zod.string().nullable().describe('Full image URL or a path under the API base'),
+  "videoStatus": zod.string().nullish().describe('Cover + audio merged into a video - making, ready or failed'),
+  "videoError": zod.string().nullish(),
+  "guests": zod.string().nullable(),
+  "category": zod.string().nullable(),
+  "durationMinutes": zod.int().nullable(),
+  "published": zod.boolean(),
+  "publishedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "views": zod.int(),
+  "likes": zod.int(),
+  "comments": zod.int(),
+  "liked": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+}).and(zod.object({
+  "commentList": zod.array(zod.object({
+  "id": zod.int(),
+  "episodeId": zod.int(),
+  "name": zod.string(),
+  "body": zod.string(),
+  "reply": zod.string().nullable(),
+  "pinned": zod.boolean(),
+  "hidden": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})),
+  "more": zod.array(zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "question": zod.string().nullable(),
+  "youtubeId": zod.string().nullable(),
+  "mediaUrl": zod.string().nullable().describe('Path under the API base, e.g. podcasts/3/media'),
+  "mediaType": zod.string().nullable(),
+  "coverUrl": zod.string().nullable().describe('Full image URL or a path under the API base'),
+  "videoStatus": zod.string().nullish().describe('Cover + audio merged into a video - making, ready or failed'),
+  "videoError": zod.string().nullish(),
+  "guests": zod.string().nullable(),
+  "category": zod.string().nullable(),
+  "durationMinutes": zod.int().nullable(),
+  "published": zod.boolean(),
+  "publishedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "views": zod.int(),
+  "likes": zod.int(),
+  "comments": zod.int(),
+  "liked": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})).describe('Other recent episodes')
+}))
+
+
+export const TogglePodcastLikeParams = zod.object({
+  "episodeId": zod.coerce.number().int()
+})
+
+export const TogglePodcastLikeResponse = zod.object({
+  "liked": zod.boolean(),
+  "likes": zod.int()
+})
+
+
+export const AddPodcastCommentParams = zod.object({
+  "episodeId": zod.coerce.number().int()
+})
+
+export const addPodcastCommentBodyNameMax = 60;
+
+export const addPodcastCommentBodyBodyMax = 1500;
+
+
+
+export const AddPodcastCommentBody = zod.object({
+  "name": zod.string().min(1).max(addPodcastCommentBodyNameMax),
+  "body": zod.string().min(1).max(addPodcastCommentBodyBodyMax),
+  "website": zod.string().optional().describe('Leave empty (spam trap)')
+})
+
+export const AddPodcastCommentResponse = zod.object({
+  "id": zod.int(),
+  "episodeId": zod.int(),
+  "name": zod.string(),
+  "body": zod.string(),
+  "reply": zod.string().nullable(),
+  "pinned": zod.boolean(),
+  "hidden": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+export const ListPodcastsAdminResponseItem = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "question": zod.string().nullable(),
+  "youtubeId": zod.string().nullable(),
+  "mediaUrl": zod.string().nullable().describe('Path under the API base, e.g. podcasts/3/media'),
+  "mediaType": zod.string().nullable(),
+  "coverUrl": zod.string().nullable().describe('Full image URL or a path under the API base'),
+  "videoStatus": zod.string().nullish().describe('Cover + audio merged into a video - making, ready or failed'),
+  "videoError": zod.string().nullish(),
+  "guests": zod.string().nullable(),
+  "category": zod.string().nullable(),
+  "durationMinutes": zod.int().nullable(),
+  "published": zod.boolean(),
+  "publishedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "views": zod.int(),
+  "likes": zod.int(),
+  "comments": zod.int(),
+  "liked": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+export const ListPodcastsAdminResponse = zod.array(ListPodcastsAdminResponseItem)
+
+
+export const createPodcastBodyTitleMax = 200;
+
+export const createPodcastBodyDescriptionMax = 8000;
+
+export const createPodcastBodyQuestionMax = 300;
+
+export const createPodcastBodyYoutubeUrlMax = 300;
+
+export const createPodcastBodyGuestsMax = 300;
+
+export const createPodcastBodyCategoryMax = 60;
+
+export const createPodcastBodyDurationMinutesMin = 0;
+export const createPodcastBodyDurationMinutesMax = 1000;
+
+
+
+export const CreatePodcastBody = zod.object({
+  "title": zod.string().min(1).max(createPodcastBodyTitleMax).optional(),
+  "description": zod.string().max(createPodcastBodyDescriptionMax).nullish(),
+  "question": zod.string().max(createPodcastBodyQuestionMax).nullish(),
+  "youtubeUrl": zod.string().max(createPodcastBodyYoutubeUrlMax).nullish(),
+  "mediaObjectPath": zod.string().nullish(),
+  "coverObjectPath": zod.string().nullish(),
+  "guests": zod.string().max(createPodcastBodyGuestsMax).nullish(),
+  "category": zod.string().max(createPodcastBodyCategoryMax).nullish(),
+  "durationMinutes": zod.int().min(createPodcastBodyDurationMinutesMin).max(createPodcastBodyDurationMinutesMax).nullish(),
+  "published": zod.boolean().optional()
+})
+
+export const CreatePodcastResponse = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "question": zod.string().nullable(),
+  "youtubeId": zod.string().nullable(),
+  "mediaUrl": zod.string().nullable().describe('Path under the API base, e.g. podcasts/3/media'),
+  "mediaType": zod.string().nullable(),
+  "coverUrl": zod.string().nullable().describe('Full image URL or a path under the API base'),
+  "videoStatus": zod.string().nullish().describe('Cover + audio merged into a video - making, ready or failed'),
+  "videoError": zod.string().nullish(),
+  "guests": zod.string().nullable(),
+  "category": zod.string().nullable(),
+  "durationMinutes": zod.int().nullable(),
+  "published": zod.boolean(),
+  "publishedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "views": zod.int(),
+  "likes": zod.int(),
+  "comments": zod.int(),
+  "liked": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+export const UpdatePodcastParams = zod.object({
+  "episodeId": zod.coerce.number().int()
+})
+
+export const updatePodcastBodyTitleMax = 200;
+
+export const updatePodcastBodyDescriptionMax = 8000;
+
+export const updatePodcastBodyQuestionMax = 300;
+
+export const updatePodcastBodyYoutubeUrlMax = 300;
+
+export const updatePodcastBodyGuestsMax = 300;
+
+export const updatePodcastBodyCategoryMax = 60;
+
+export const updatePodcastBodyDurationMinutesMin = 0;
+export const updatePodcastBodyDurationMinutesMax = 1000;
+
+
+
+export const UpdatePodcastBody = zod.object({
+  "title": zod.string().min(1).max(updatePodcastBodyTitleMax).optional(),
+  "description": zod.string().max(updatePodcastBodyDescriptionMax).nullish(),
+  "question": zod.string().max(updatePodcastBodyQuestionMax).nullish(),
+  "youtubeUrl": zod.string().max(updatePodcastBodyYoutubeUrlMax).nullish(),
+  "mediaObjectPath": zod.string().nullish(),
+  "coverObjectPath": zod.string().nullish(),
+  "guests": zod.string().max(updatePodcastBodyGuestsMax).nullish(),
+  "category": zod.string().max(updatePodcastBodyCategoryMax).nullish(),
+  "durationMinutes": zod.int().min(updatePodcastBodyDurationMinutesMin).max(updatePodcastBodyDurationMinutesMax).nullish(),
+  "published": zod.boolean().optional()
+})
+
+export const UpdatePodcastResponse = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "question": zod.string().nullable(),
+  "youtubeId": zod.string().nullable(),
+  "mediaUrl": zod.string().nullable().describe('Path under the API base, e.g. podcasts/3/media'),
+  "mediaType": zod.string().nullable(),
+  "coverUrl": zod.string().nullable().describe('Full image URL or a path under the API base'),
+  "videoStatus": zod.string().nullish().describe('Cover + audio merged into a video - making, ready or failed'),
+  "videoError": zod.string().nullish(),
+  "guests": zod.string().nullable(),
+  "category": zod.string().nullable(),
+  "durationMinutes": zod.int().nullable(),
+  "published": zod.boolean(),
+  "publishedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "views": zod.int(),
+  "likes": zod.int(),
+  "comments": zod.int(),
+  "liked": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+export const DeletePodcastParams = zod.object({
+  "episodeId": zod.coerce.number().int()
+})
+
+export const DeletePodcastResponse = zod.void()
+
+
+export const ListPodcastCommentsAdminParams = zod.object({
+  "episodeId": zod.coerce.number().int()
+})
+
+export const ListPodcastCommentsAdminResponseItem = zod.object({
+  "id": zod.int(),
+  "episodeId": zod.int(),
+  "name": zod.string(),
+  "body": zod.string(),
+  "reply": zod.string().nullable(),
+  "pinned": zod.boolean(),
+  "hidden": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+export const ListPodcastCommentsAdminResponse = zod.array(ListPodcastCommentsAdminResponseItem)
+
+
+export const ModeratePodcastCommentParams = zod.object({
+  "commentId": zod.coerce.number().int()
+})
+
+export const moderatePodcastCommentBodyReplyMax = 1500;
+
+
+
+export const ModeratePodcastCommentBody = zod.object({
+  "hidden": zod.boolean().optional(),
+  "pinned": zod.boolean().optional(),
+  "reply": zod.string().max(moderatePodcastCommentBodyReplyMax).nullish()
+})
+
+export const ModeratePodcastCommentResponse = zod.object({
+  "id": zod.int(),
+  "episodeId": zod.int(),
+  "name": zod.string(),
+  "body": zod.string(),
+  "reply": zod.string().nullable(),
+  "pinned": zod.boolean(),
+  "hidden": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+export const DeletePodcastCommentParams = zod.object({
+  "commentId": zod.coerce.number().int()
+})
+
+export const DeletePodcastCommentResponse = zod.void()
+
+
+export const ListMySessionsResponseItem = zod.object({
+  "id": zod.string(),
+  "current": zod.boolean(),
+  "device": zod.string(),
+  "ipPrefix": zod.string().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "lastSeenAt": zod.iso.datetime({"offset":true}).nullable(),
+  "expiresAt": zod.iso.datetime({"offset":true})
+})
+export const ListMySessionsResponse = zod.array(ListMySessionsResponseItem)
+
+
+export const SignOutOtherSessionsResponse = zod.object({
+  "removed": zod.int()
+})
+
+
+export const DeleteMySessionParams = zod.object({
+  "sessionId": zod.coerce.string()
+})
+
+export const DeleteMySessionResponse = zod.void()
+
+
+export const changeMyPasswordBodyCurrentPasswordMax = 200;
+
+export const changeMyPasswordBodyNewPasswordMin = 8;
+export const changeMyPasswordBodyNewPasswordMax = 200;
+
+
+
+export const ChangeMyPasswordBody = zod.object({
+  "currentPassword": zod.string().min(1).max(changeMyPasswordBodyCurrentPasswordMax),
+  "newPassword": zod.string().min(changeMyPasswordBodyNewPasswordMin).max(changeMyPasswordBodyNewPasswordMax)
+})
+
+export const ChangeMyPasswordResponse = zod.void()
+
+
+export const ListMySignInActivityResponseItem = zod.object({
+  "at": zod.iso.datetime({"offset":true}),
+  "success": zod.boolean()
+})
+export const ListMySignInActivityResponse = zod.array(ListMySignInActivityResponseItem)
 
 
 export const GetServiceStatusResponseItem = zod.object({
@@ -112,7 +819,7 @@ export const SeedDemoCaseResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "referenceNumber": zod.string().nullish(),
-  "caseType": zod.enum(['lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
+  "caseType": zod.enum(['civil_suit', 'criminal_matter', 'writ_petition', 'family_matrimonial', 'commercial_corporate', 'property_revenue', 'consumer_arbitration', 'labour_service', 'lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
   "investigatingAuthority": zod.string().nullish(),
   "jurisdiction": zod.string().nullish(),
   "subjectName": zod.string().nullish().describe('Person whose finances are under investigation'),
@@ -167,10 +874,24 @@ export const GetDashboardSummaryResponse = zod.object({
   "indexStatus": zod.enum(['not_indexed', 'queued', 'processing', 'indexed', 'failed']).optional().describe('Search indexing status'),
   "indexMethod": zod.string().nullish().describe('text | vision | mixed'),
   "indexedPages": zod.int().optional(),
+  "indexProgress": zod.string().nullish().describe('While reading: how far it has got, e.g. Read 3 of 8 pages'),
   "visionPages": zod.int().optional().describe('Pages read by the vision model (scanned or containing images)'),
   "indexedChunks": zod.int().optional(),
   "indexError": zod.string().nullish(),
   "indexedAt": zod.iso.datetime({"offset":true}).nullish(),
+  "importAccountId": zod.int().nullish().describe('Bank account the statement rows are sent to as soon as reading finishes'),
+  "statement": zod.union([zod.object({
+  "status": zod.enum(['ties', 'does_not_tie', 'not_checkable']),
+  "rowCount": zod.int(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "openingBalance": zod.number().nullish(),
+  "closingBalance": zod.number().nullish(),
+  "gaps": zod.int().describe('Places where the running balance does not follow from the rows read'),
+  "flaggedRows": zod.int().describe('Rows to check against the original page'),
+  "editedRows": zod.int(),
+  "sentRows": zod.int().describe('Rows already sent to Transactions')
+}),zod.null()]).optional().describe('Result of reading this document as a bank statement; null when it has no statement rows'),
   "createdAt": zod.iso.datetime({"offset":true})
 })).optional()
 })
@@ -203,7 +924,7 @@ export const GetRecentActivityResponse = zod.array(GetRecentActivityResponseItem
 
 
 export const GetUpcomingDeadlinesResponseItem = zod.object({
-  "kind": zod.enum(['query_response', 'case_submission']),
+  "kind": zod.enum(['query_response', 'case_submission', 'hearing', 'limitation']),
   "title": zod.string(),
   "dueDate": zod.iso.date(),
   "caseId": zod.int(),
@@ -223,7 +944,7 @@ export const ListCasesResponseItem = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "referenceNumber": zod.string().nullish(),
-  "caseType": zod.enum(['lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
+  "caseType": zod.enum(['civil_suit', 'criminal_matter', 'writ_petition', 'family_matrimonial', 'commercial_corporate', 'property_revenue', 'consumer_arbitration', 'labour_service', 'lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
   "investigatingAuthority": zod.string().nullish(),
   "jurisdiction": zod.string().nullish(),
   "subjectName": zod.string().nullish().describe('Person whose finances are under investigation'),
@@ -250,7 +971,7 @@ export const ListCasesResponse = zod.array(ListCasesResponseItem)
 export const CreateCaseBody = zod.object({
   "title": zod.string().min(1),
   "referenceNumber": zod.string().nullish(),
-  "caseType": zod.enum(['lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
+  "caseType": zod.enum(['civil_suit', 'criminal_matter', 'writ_petition', 'family_matrimonial', 'commercial_corporate', 'property_revenue', 'consumer_arbitration', 'labour_service', 'lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
   "investigatingAuthority": zod.string().nullish(),
   "jurisdiction": zod.string().nullish(),
   "subjectName": zod.string().nullish(),
@@ -270,7 +991,7 @@ export const CreateCaseResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "referenceNumber": zod.string().nullish(),
-  "caseType": zod.enum(['lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
+  "caseType": zod.enum(['civil_suit', 'criminal_matter', 'writ_petition', 'family_matrimonial', 'commercial_corporate', 'property_revenue', 'consumer_arbitration', 'labour_service', 'lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
   "investigatingAuthority": zod.string().nullish(),
   "jurisdiction": zod.string().nullish(),
   "subjectName": zod.string().nullish().describe('Person whose finances are under investigation'),
@@ -298,7 +1019,7 @@ export const GetCaseResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "referenceNumber": zod.string().nullish(),
-  "caseType": zod.enum(['lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
+  "caseType": zod.enum(['civil_suit', 'criminal_matter', 'writ_petition', 'family_matrimonial', 'commercial_corporate', 'property_revenue', 'consumer_arbitration', 'labour_service', 'lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
   "investigatingAuthority": zod.string().nullish(),
   "jurisdiction": zod.string().nullish(),
   "subjectName": zod.string().nullish().describe('Person whose finances are under investigation'),
@@ -328,7 +1049,7 @@ export const UpdateCaseParams = zod.object({
 export const UpdateCaseBody = zod.object({
   "title": zod.string().min(1).optional(),
   "referenceNumber": zod.string().nullish(),
-  "caseType": zod.enum(['lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']).optional(),
+  "caseType": zod.enum(['civil_suit', 'criminal_matter', 'writ_petition', 'family_matrimonial', 'commercial_corporate', 'property_revenue', 'consumer_arbitration', 'labour_service', 'lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']).optional(),
   "investigatingAuthority": zod.string().nullish(),
   "jurisdiction": zod.string().nullish(),
   "subjectName": zod.string().nullish(),
@@ -348,7 +1069,7 @@ export const UpdateCaseResponse = zod.object({
   "id": zod.int(),
   "title": zod.string(),
   "referenceNumber": zod.string().nullish(),
-  "caseType": zod.enum(['lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
+  "caseType": zod.enum(['civil_suit', 'criminal_matter', 'writ_petition', 'family_matrimonial', 'commercial_corporate', 'property_revenue', 'consumer_arbitration', 'labour_service', 'lokayukta_da', 'income_tax_scrutiny', 'income_tax_assessment', 'other_financial', 'custom']),
   "investigatingAuthority": zod.string().nullish(),
   "jurisdiction": zod.string().nullish(),
   "subjectName": zod.string().nullish().describe('Person whose finances are under investigation'),
@@ -624,7 +1345,7 @@ export const DeleteBankAccountResponse = zod.void()
 
 
 /**
- * @summary Import a CSV or Excel bank statement into the ledger
+ * @summary Import a CSV or Excel bank statement into the ledger (PDF statements are uploaded as documents with importToAccountId)
  */
 export const ImportStatementParams = zod.object({
   "accountId": zod.coerce.number().int()
@@ -726,7 +1447,9 @@ export const ListTransactionsResponseItem = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })
 export const ListTransactionsResponse = zod.array(ListTransactionsResponseItem)
 
@@ -774,7 +1497,9 @@ export const GetTransactionResponse = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 }).and(zod.object({
   "original": zod.object({
   "description": zod.string(),
@@ -844,7 +1569,9 @@ export const UpdateTransactionResponse = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })
 
 
@@ -878,7 +1605,9 @@ export const ApproveSuggestionResponse = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })
 
 
@@ -954,7 +1683,9 @@ export const ListMatchesResponseItem = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })),
   "targetTransactions": zod.array(zod.object({
   "id": zod.int(),
@@ -982,7 +1713,9 @@ export const ListMatchesResponseItem = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })),
   "reviewNote": zod.string().nullish(),
   "createdBy": zod.enum(['engine', 'user']),
@@ -1041,7 +1774,9 @@ export const CreateManualMatchResponse = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })),
   "targetTransactions": zod.array(zod.object({
   "id": zod.int(),
@@ -1069,7 +1804,9 @@ export const CreateManualMatchResponse = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })),
   "reviewNote": zod.string().nullish(),
   "createdBy": zod.enum(['engine', 'user']),
@@ -1121,7 +1858,9 @@ export const ReviewMatchResponse = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })),
   "targetTransactions": zod.array(zod.object({
   "id": zod.int(),
@@ -1149,7 +1888,9 @@ export const ReviewMatchResponse = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })),
   "reviewNote": zod.string().nullish(),
   "createdBy": zod.enum(['engine', 'user']),
@@ -2036,7 +2777,9 @@ export const GetQueryResponse = zod.object({
   "explanation": zod.string().nullish(),
   "familyMemberId": zod.int().nullish(),
   "documentIds": zod.array(zod.int()),
-  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history')
+  "isEdited": zod.boolean().describe('True when a user corrected imported values; originals preserved in history'),
+  "sourceDocumentId": zod.int().nullish().describe('Statement document this entry was read from'),
+  "sourcePage": zod.int().nullish().describe('Page of that document')
 })),
   "history": zod.array(zod.object({
   "id": zod.int(),
@@ -2216,10 +2959,24 @@ export const ListDocumentsResponseItem = zod.object({
   "indexStatus": zod.enum(['not_indexed', 'queued', 'processing', 'indexed', 'failed']).optional().describe('Search indexing status'),
   "indexMethod": zod.string().nullish().describe('text | vision | mixed'),
   "indexedPages": zod.int().optional(),
+  "indexProgress": zod.string().nullish().describe('While reading: how far it has got, e.g. Read 3 of 8 pages'),
   "visionPages": zod.int().optional().describe('Pages read by the vision model (scanned or containing images)'),
   "indexedChunks": zod.int().optional(),
   "indexError": zod.string().nullish(),
   "indexedAt": zod.iso.datetime({"offset":true}).nullish(),
+  "importAccountId": zod.int().nullish().describe('Bank account the statement rows are sent to as soon as reading finishes'),
+  "statement": zod.union([zod.object({
+  "status": zod.enum(['ties', 'does_not_tie', 'not_checkable']),
+  "rowCount": zod.int(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "openingBalance": zod.number().nullish(),
+  "closingBalance": zod.number().nullish(),
+  "gaps": zod.int().describe('Places where the running balance does not follow from the rows read'),
+  "flaggedRows": zod.int().describe('Rows to check against the original page'),
+  "editedRows": zod.int(),
+  "sentRows": zod.int().describe('Rows already sent to Transactions')
+}),zod.null()]).optional().describe('Result of reading this document as a bank statement; null when it has no statement rows'),
   "createdAt": zod.iso.datetime({"offset":true})
 })
 export const ListDocumentsResponse = zod.array(ListDocumentsResponseItem)
@@ -2247,7 +3004,8 @@ export const CreateDocumentBody = zod.object({
   "sizeBytes": zod.int(),
   "contentType": zod.string(),
   "financialYear": zod.string().nullish(),
-  "previousVersionId": zod.int().nullish()
+  "previousVersionId": zod.int().nullish(),
+  "importToAccountId": zod.int().nullish().describe('Send the statement rows to this bank account as soon as the document has been read')
 })
 
 export const CreateDocumentResponse = zod.object({
@@ -2270,10 +3028,24 @@ export const CreateDocumentResponse = zod.object({
   "indexStatus": zod.enum(['not_indexed', 'queued', 'processing', 'indexed', 'failed']).optional().describe('Search indexing status'),
   "indexMethod": zod.string().nullish().describe('text | vision | mixed'),
   "indexedPages": zod.int().optional(),
+  "indexProgress": zod.string().nullish().describe('While reading: how far it has got, e.g. Read 3 of 8 pages'),
   "visionPages": zod.int().optional().describe('Pages read by the vision model (scanned or containing images)'),
   "indexedChunks": zod.int().optional(),
   "indexError": zod.string().nullish(),
   "indexedAt": zod.iso.datetime({"offset":true}).nullish(),
+  "importAccountId": zod.int().nullish().describe('Bank account the statement rows are sent to as soon as reading finishes'),
+  "statement": zod.union([zod.object({
+  "status": zod.enum(['ties', 'does_not_tie', 'not_checkable']),
+  "rowCount": zod.int(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "openingBalance": zod.number().nullish(),
+  "closingBalance": zod.number().nullish(),
+  "gaps": zod.int().describe('Places where the running balance does not follow from the rows read'),
+  "flaggedRows": zod.int().describe('Rows to check against the original page'),
+  "editedRows": zod.int(),
+  "sentRows": zod.int().describe('Rows already sent to Transactions')
+}),zod.null()]).optional().describe('Result of reading this document as a bank statement; null when it has no statement rows'),
   "createdAt": zod.iso.datetime({"offset":true})
 })
 
@@ -2309,10 +3081,24 @@ export const UpdateDocumentResponse = zod.object({
   "indexStatus": zod.enum(['not_indexed', 'queued', 'processing', 'indexed', 'failed']).optional().describe('Search indexing status'),
   "indexMethod": zod.string().nullish().describe('text | vision | mixed'),
   "indexedPages": zod.int().optional(),
+  "indexProgress": zod.string().nullish().describe('While reading: how far it has got, e.g. Read 3 of 8 pages'),
   "visionPages": zod.int().optional().describe('Pages read by the vision model (scanned or containing images)'),
   "indexedChunks": zod.int().optional(),
   "indexError": zod.string().nullish(),
   "indexedAt": zod.iso.datetime({"offset":true}).nullish(),
+  "importAccountId": zod.int().nullish().describe('Bank account the statement rows are sent to as soon as reading finishes'),
+  "statement": zod.union([zod.object({
+  "status": zod.enum(['ties', 'does_not_tie', 'not_checkable']),
+  "rowCount": zod.int(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "openingBalance": zod.number().nullish(),
+  "closingBalance": zod.number().nullish(),
+  "gaps": zod.int().describe('Places where the running balance does not follow from the rows read'),
+  "flaggedRows": zod.int().describe('Rows to check against the original page'),
+  "editedRows": zod.int(),
+  "sentRows": zod.int().describe('Rows already sent to Transactions')
+}),zod.null()]).optional().describe('Result of reading this document as a bank statement; null when it has no statement rows'),
   "createdAt": zod.iso.datetime({"offset":true})
 })
 
@@ -2354,11 +3140,332 @@ export const ReindexDocumentResponse = zod.object({
   "indexStatus": zod.enum(['not_indexed', 'queued', 'processing', 'indexed', 'failed']).optional().describe('Search indexing status'),
   "indexMethod": zod.string().nullish().describe('text | vision | mixed'),
   "indexedPages": zod.int().optional(),
+  "indexProgress": zod.string().nullish().describe('While reading: how far it has got, e.g. Read 3 of 8 pages'),
   "visionPages": zod.int().optional().describe('Pages read by the vision model (scanned or containing images)'),
   "indexedChunks": zod.int().optional(),
   "indexError": zod.string().nullish(),
   "indexedAt": zod.iso.datetime({"offset":true}).nullish(),
+  "importAccountId": zod.int().nullish().describe('Bank account the statement rows are sent to as soon as reading finishes'),
+  "statement": zod.union([zod.object({
+  "status": zod.enum(['ties', 'does_not_tie', 'not_checkable']),
+  "rowCount": zod.int(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "openingBalance": zod.number().nullish(),
+  "closingBalance": zod.number().nullish(),
+  "gaps": zod.int().describe('Places where the running balance does not follow from the rows read'),
+  "flaggedRows": zod.int().describe('Rows to check against the original page'),
+  "editedRows": zod.int(),
+  "sentRows": zod.int().describe('Rows already sent to Transactions')
+}),zod.null()]).optional().describe('Result of reading this document as a bank statement; null when it has no statement rows'),
   "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
+/**
+ * @summary Rows read from a statement document, with the result of the balance check
+ */
+export const GetDocumentStatementParams = zod.object({
+  "documentId": zod.coerce.number().int()
+})
+
+export const GetDocumentStatementResponse = zod.object({
+  "documentId": zod.int(),
+  "caseId": zod.int(),
+  "name": zod.string(),
+  "pageCount": zod.int(),
+  "hasPageImages": zod.boolean().describe('Page images are available (PDF and image files)'),
+  "reading": zod.boolean().describe('The document is being read right now'),
+  "readError": zod.string().nullish(),
+  "tally": zod.union([zod.object({
+  "status": zod.enum(['ties', 'does_not_tie', 'not_checkable']),
+  "openingBalance": zod.number().nullish(),
+  "closingBalance": zod.number().nullish(),
+  "rowCount": zod.int(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "printedTotalDebit": zod.number().nullish(),
+  "printedTotalCredit": zod.number().nullish(),
+  "breaks": zod.array(zod.object({
+  "page": zod.int(),
+  "rowNo": zod.int().nullish().describe('The row at which the gap shows'),
+  "expected": zod.number().describe('Balance the rows before this point add up to'),
+  "printed": zod.number().describe('Balance printed on the statement at this point'),
+  "gap": zod.number().describe('printed - expected: positive = a credit of this amount is unaccounted, negative = a debit'),
+  "kind": zod.enum(['row', 'between_pages', 'printed_total']),
+  "note": zod.string().optional()
+})),
+  "flaggedRows": zod.int(),
+  "editedRows": zod.int(),
+  "readers": zod.array(zod.string()).describe('How the rows were read: code, or the names of the AI readers'),
+  "warnings": zod.array(zod.string()),
+  "updatedAt": zod.iso.datetime({"offset":true})
+}),zod.null()]).optional(),
+  "rows": zod.array(zod.object({
+  "id": zod.int(),
+  "documentId": zod.int(),
+  "page": zod.int(),
+  "seq": zod.int().describe('Position in the statement'),
+  "rowNo": zod.int().nullish().describe('Row number used in answers and references; null for summary lines'),
+  "kind": zod.enum(['txn', 'brought_forward', 'carried_forward', 'total']),
+  "dateText": zod.string().describe('Date as printed'),
+  "txnDate": zod.iso.date().nullish(),
+  "ref": zod.string(),
+  "particulars": zod.string(),
+  "debit": zod.number().nullish(),
+  "credit": zod.number().nullish(),
+  "balance": zod.number().nullish(),
+  "check": zod.enum(['ok', 'corrected', 'review', 'opening', 'unchecked', 'summary']),
+  "reader": zod.enum(['code', 'reader_a', 'reader_b', 'both', 'reread', 'user']),
+  "flag": zod.string().nullish().describe('Why a person should look at this row'),
+  "needsReview": zod.boolean(),
+  "isConfirmed": zod.boolean(),
+  "isEdited": zod.boolean(),
+  "isAdded": zod.boolean(),
+  "isRemoved": zod.boolean(),
+  "editReason": zod.string().nullish(),
+  "origDateText": zod.string(),
+  "origRef": zod.string(),
+  "origParticulars": zod.string(),
+  "origDebit": zod.number().nullish(),
+  "origCredit": zod.number().nullish(),
+  "origBalance": zod.number().nullish(),
+  "suggestedCategory": zod.string().nullish(),
+  "suggestedParty": zod.string().nullish(),
+  "suggestionReason": zod.string().nullish(),
+  "transactionId": zod.int().nullish()
+}))
+})
+
+
+/**
+ * @summary Add a row that is printed on the page but was not read
+ */
+export const AddStatementRowParams = zod.object({
+  "documentId": zod.coerce.number().int()
+})
+
+
+export const addStatementRowBodyReasonMin = 3;
+
+
+
+export const AddStatementRowBody = zod.object({
+  "afterRowId": zod.int().nullish().describe('The new row is placed after this row; null places it first'),
+  "page": zod.int().min(1),
+  "date": zod.string(),
+  "ref": zod.string().optional(),
+  "particulars": zod.string(),
+  "debit": zod.number().nullish(),
+  "credit": zod.number().nullish(),
+  "balance": zod.number().nullish(),
+  "reason": zod.string().min(addStatementRowBodyReasonMin)
+})
+
+export const AddStatementRowResponse = zod.object({
+  "row": zod.object({
+  "id": zod.int(),
+  "documentId": zod.int(),
+  "page": zod.int(),
+  "seq": zod.int().describe('Position in the statement'),
+  "rowNo": zod.int().nullish().describe('Row number used in answers and references; null for summary lines'),
+  "kind": zod.enum(['txn', 'brought_forward', 'carried_forward', 'total']),
+  "dateText": zod.string().describe('Date as printed'),
+  "txnDate": zod.iso.date().nullish(),
+  "ref": zod.string(),
+  "particulars": zod.string(),
+  "debit": zod.number().nullish(),
+  "credit": zod.number().nullish(),
+  "balance": zod.number().nullish(),
+  "check": zod.enum(['ok', 'corrected', 'review', 'opening', 'unchecked', 'summary']),
+  "reader": zod.enum(['code', 'reader_a', 'reader_b', 'both', 'reread', 'user']),
+  "flag": zod.string().nullish().describe('Why a person should look at this row'),
+  "needsReview": zod.boolean(),
+  "isConfirmed": zod.boolean(),
+  "isEdited": zod.boolean(),
+  "isAdded": zod.boolean(),
+  "isRemoved": zod.boolean(),
+  "editReason": zod.string().nullish(),
+  "origDateText": zod.string(),
+  "origRef": zod.string(),
+  "origParticulars": zod.string(),
+  "origDebit": zod.number().nullish(),
+  "origCredit": zod.number().nullish(),
+  "origBalance": zod.number().nullish(),
+  "suggestedCategory": zod.string().nullish(),
+  "suggestedParty": zod.string().nullish(),
+  "suggestionReason": zod.string().nullish(),
+  "transactionId": zod.int().nullish()
+}),
+  "tally": zod.object({
+  "status": zod.enum(['ties', 'does_not_tie', 'not_checkable']),
+  "openingBalance": zod.number().nullish(),
+  "closingBalance": zod.number().nullish(),
+  "rowCount": zod.int(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "printedTotalDebit": zod.number().nullish(),
+  "printedTotalCredit": zod.number().nullish(),
+  "breaks": zod.array(zod.object({
+  "page": zod.int(),
+  "rowNo": zod.int().nullish().describe('The row at which the gap shows'),
+  "expected": zod.number().describe('Balance the rows before this point add up to'),
+  "printed": zod.number().describe('Balance printed on the statement at this point'),
+  "gap": zod.number().describe('printed - expected: positive = a credit of this amount is unaccounted, negative = a debit'),
+  "kind": zod.enum(['row', 'between_pages', 'printed_total']),
+  "note": zod.string().optional()
+})),
+  "flaggedRows": zod.int(),
+  "editedRows": zod.int(),
+  "readers": zod.array(zod.string()).describe('How the rows were read: code, or the names of the AI readers'),
+  "warnings": zod.array(zod.string()),
+  "updatedAt": zod.iso.datetime({"offset":true})
+}),
+  "notice": zod.string().nullish().describe('Something the user should know about the effect of the change')
+})
+
+
+/**
+ * @summary Correct, confirm, remove or restore a statement row (a reason is required for any change of values)
+ */
+export const UpdateStatementRowParams = zod.object({
+  "rowId": zod.coerce.number().int()
+})
+
+export const UpdateStatementRowBody = zod.object({
+  "date": zod.string().optional(),
+  "ref": zod.string().optional(),
+  "particulars": zod.string().optional(),
+  "debit": zod.number().nullish(),
+  "credit": zod.number().nullish(),
+  "balance": zod.number().nullish(),
+  "confirmed": zod.boolean().optional().describe('The row was checked against the original and is right as read'),
+  "removed": zod.boolean().optional().describe('true: this line is not a transaction on the page; false: restore it'),
+  "reason": zod.string().optional().describe('Required when values change or a row is removed or restored')
+})
+
+export const UpdateStatementRowResponse = zod.object({
+  "row": zod.object({
+  "id": zod.int(),
+  "documentId": zod.int(),
+  "page": zod.int(),
+  "seq": zod.int().describe('Position in the statement'),
+  "rowNo": zod.int().nullish().describe('Row number used in answers and references; null for summary lines'),
+  "kind": zod.enum(['txn', 'brought_forward', 'carried_forward', 'total']),
+  "dateText": zod.string().describe('Date as printed'),
+  "txnDate": zod.iso.date().nullish(),
+  "ref": zod.string(),
+  "particulars": zod.string(),
+  "debit": zod.number().nullish(),
+  "credit": zod.number().nullish(),
+  "balance": zod.number().nullish(),
+  "check": zod.enum(['ok', 'corrected', 'review', 'opening', 'unchecked', 'summary']),
+  "reader": zod.enum(['code', 'reader_a', 'reader_b', 'both', 'reread', 'user']),
+  "flag": zod.string().nullish().describe('Why a person should look at this row'),
+  "needsReview": zod.boolean(),
+  "isConfirmed": zod.boolean(),
+  "isEdited": zod.boolean(),
+  "isAdded": zod.boolean(),
+  "isRemoved": zod.boolean(),
+  "editReason": zod.string().nullish(),
+  "origDateText": zod.string(),
+  "origRef": zod.string(),
+  "origParticulars": zod.string(),
+  "origDebit": zod.number().nullish(),
+  "origCredit": zod.number().nullish(),
+  "origBalance": zod.number().nullish(),
+  "suggestedCategory": zod.string().nullish(),
+  "suggestedParty": zod.string().nullish(),
+  "suggestionReason": zod.string().nullish(),
+  "transactionId": zod.int().nullish()
+}),
+  "tally": zod.object({
+  "status": zod.enum(['ties', 'does_not_tie', 'not_checkable']),
+  "openingBalance": zod.number().nullish(),
+  "closingBalance": zod.number().nullish(),
+  "rowCount": zod.int(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "printedTotalDebit": zod.number().nullish(),
+  "printedTotalCredit": zod.number().nullish(),
+  "breaks": zod.array(zod.object({
+  "page": zod.int(),
+  "rowNo": zod.int().nullish().describe('The row at which the gap shows'),
+  "expected": zod.number().describe('Balance the rows before this point add up to'),
+  "printed": zod.number().describe('Balance printed on the statement at this point'),
+  "gap": zod.number().describe('printed - expected: positive = a credit of this amount is unaccounted, negative = a debit'),
+  "kind": zod.enum(['row', 'between_pages', 'printed_total']),
+  "note": zod.string().optional()
+})),
+  "flaggedRows": zod.int(),
+  "editedRows": zod.int(),
+  "readers": zod.array(zod.string()).describe('How the rows were read: code, or the names of the AI readers'),
+  "warnings": zod.array(zod.string()),
+  "updatedAt": zod.iso.datetime({"offset":true})
+}),
+  "notice": zod.string().nullish().describe('Something the user should know about the effect of the change')
+})
+
+
+/**
+ * @summary Send the rows of a statement document to a bank account's transactions, skipping duplicates
+ */
+export const SendStatementRowsParams = zod.object({
+  "documentId": zod.coerce.number().int()
+})
+
+export const SendStatementRowsBody = zod.object({
+  "bankAccountId": zod.int()
+})
+
+export const SendStatementRowsResponse = zod.object({
+  "statementId": zod.int().nullish(),
+  "rows": zod.int().describe('Transaction rows in the document'),
+  "sent": zod.int(),
+  "alreadySent": zod.int(),
+  "duplicatesSkipped": zod.int(),
+  "skipped": zod.array(zod.object({
+  "rowNo": zod.int().nullish(),
+  "page": zod.int(),
+  "reason": zod.string()
+})),
+  "flaggedSent": zod.int(),
+  "tallyStatus": zod.string().nullish(),
+  "warnings": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Suggest a head for every row of a statement document; code verifies that every row is covered
+ */
+export const MapStatementRowsParams = zod.object({
+  "documentId": zod.coerce.number().int()
+})
+
+export const MapStatementRowsBody = zod.object({
+  "remap": zod.boolean().optional().describe('Map every row again instead of only rows without a suggestion')
+})
+
+export const MapStatementRowsResponse = zod.object({
+  "total": zod.int(),
+  "mapped": zod.int(),
+  "byModel": zod.int(),
+  "byRule": zod.int(),
+  "unmappedRows": zod.array(zod.object({
+  "rowNo": zod.int(),
+  "page": zod.int(),
+  "date": zod.string(),
+  "particulars": zod.string(),
+  "debit": zod.number().nullish(),
+  "credit": zod.number().nullish(),
+  "reason": zod.string().nullish()
+})),
+  "byHead": zod.array(zod.object({
+  "head": zod.string(),
+  "entries": zod.int(),
+  "debit": zod.number(),
+  "credit": zod.number()
+}))
 })
 
 
@@ -2676,7 +3783,7 @@ export const AskAssistantParams = zod.object({
 
 export const AskAssistantBody = zod.object({
   "message": zod.string().min(1),
-  "language": zod.string().min(2).max(8).optional().describe('Answer language code, e.g. en, hi, kn, ta, te, ml, mr, bn, gu, pa, or, ur (default en)')
+  "language": zod.enum(['en', 'kn']).optional().describe('Answer language: English (default) or Kannada')
 })
 
 export const AskAssistantResponse = zod.object({

@@ -104,6 +104,306 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/UserProfile" }
 
+  /admin/firms:
+    get:
+      operationId: listFirms
+      tags: [firms]
+      responses:
+        "200":
+          description: Every firm (super admin only)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/FirmSummary" }
+    post:
+      operationId: createFirm
+      tags: [firms]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirmCreate" }
+      responses:
+        "201":
+          description: Firm and its first admin created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Firm" }
+  /firms/{firmId}:
+    parameters:
+      - { name: firmId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getFirm
+      tags: [firms]
+      responses:
+        "200":
+          description: Firm details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Firm" }
+    patch:
+      operationId: updateFirm
+      tags: [firms]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirmUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Firm" }
+  /firms/{firmId}/users:
+    parameters:
+      - { name: firmId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: listFirmUsers
+      tags: [firms]
+      responses:
+        "200":
+          description: The firm's users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/FirmUser" }
+    post:
+      operationId: createFirmUser
+      tags: [firms]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirmUserCreate" }
+      responses:
+        "201":
+          description: User created; they can sign in with the password given
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FirmUser" }
+  /firm-users/{userId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: integer } }
+    patch:
+      operationId: updateFirmUser
+      tags: [firms]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirmUserUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FirmUser" }
+
+  /podcasts:
+    get:
+      operationId: listPodcasts
+      tags: [podcasts]
+      summary: Published episodes (public)
+      responses:
+        "200":
+          description: Episodes, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PodcastEpisode" }
+  /podcasts/{slug}:
+    parameters:
+      - { name: slug, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getPodcast
+      tags: [podcasts]
+      summary: One published episode with its visible comments (public)
+      responses:
+        "200":
+          description: Episode
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PodcastEpisodeDetail" }
+  /podcasts/{episodeId}/like:
+    parameters:
+      - { name: episodeId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: togglePodcastLike
+      tags: [podcasts]
+      responses:
+        "200":
+          description: Like switched on or off for this visitor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PodcastLikeResult" }
+  /podcasts/{episodeId}/comments:
+    parameters:
+      - { name: episodeId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: addPodcastComment
+      tags: [podcasts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PodcastCommentInput" }
+      responses:
+        "201":
+          description: Comment posted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PodcastComment" }
+  /admin/podcasts:
+    get:
+      operationId: listPodcastsAdmin
+      tags: [podcasts]
+      responses:
+        "200":
+          description: All episodes including drafts (super admin)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PodcastEpisode" }
+    post:
+      operationId: createPodcast
+      tags: [podcasts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PodcastEpisodeInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PodcastEpisode" }
+  /admin/podcasts/{episodeId}:
+    parameters:
+      - { name: episodeId, in: path, required: true, schema: { type: integer } }
+    patch:
+      operationId: updatePodcast
+      tags: [podcasts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PodcastEpisodeInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PodcastEpisode" }
+    delete:
+      operationId: deletePodcast
+      tags: [podcasts]
+      responses:
+        "204":
+          description: Deleted with its likes, comments and uploaded files
+  /admin/podcasts/{episodeId}/comments:
+    parameters:
+      - { name: episodeId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: listPodcastCommentsAdmin
+      tags: [podcasts]
+      responses:
+        "200":
+          description: Every comment including hidden ones
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PodcastComment" }
+  /admin/podcast-comments/{commentId}:
+    parameters:
+      - { name: commentId, in: path, required: true, schema: { type: integer } }
+    patch:
+      operationId: moderatePodcastComment
+      tags: [podcasts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PodcastCommentModeration" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PodcastComment" }
+    delete:
+      operationId: deletePodcastComment
+      tags: [podcasts]
+      responses:
+        "204":
+          description: Deleted
+
+  /me/sessions:
+    get:
+      operationId: listMySessions
+      tags: [me]
+      responses:
+        "200":
+          description: Devices currently signed in to this account
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SessionInfo" }
+  /me/sessions/sign-out-others:
+    post:
+      operationId: signOutOtherSessions
+      tags: [me]
+      responses:
+        "200":
+          description: Other devices signed out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed]
+                properties:
+                  removed: { type: integer }
+  /me/sessions/{sessionId}:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteMySession
+      tags: [me]
+      responses:
+        "204":
+          description: That device is signed out
+  /me/password:
+    post:
+      operationId: changeMyPassword
+      tags: [me]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangePasswordBody" }
+      responses:
+        "204":
+          description: Password changed; other devices are signed out
+  /me/sign-in-activity:
+    get:
+      operationId: listMySignInActivity
+      tags: [me]
+      responses:
+        "200":
+          description: Recent sign-in attempts for this account
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SignInActivity" }
+
   /service-status:
     get:
       operationId: getServiceStatus
@@ -378,7 +678,7 @@ paths:
     post:
       operationId: importStatement
       tags: [accounts]
-      summary: Import a CSV or Excel bank statement into the ledger
+      summary: Import a CSV or Excel bank statement into the ledger (PDF statements are uploaded as documents with importToAccountId)
       requestBody:
         required: true
         content:
@@ -1067,6 +1367,92 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Document" }
 
+  /documents/{documentId}/statement:
+    parameters:
+      - { name: documentId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getDocumentStatement
+      tags: [documents]
+      summary: Rows read from a statement document, with the result of the balance check
+      responses:
+        "200":
+          description: Statement rows and tally
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentStatement" }
+  /documents/{documentId}/statement/rows:
+    parameters:
+      - { name: documentId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: addStatementRow
+      tags: [documents]
+      summary: Add a row that is printed on the page but was not read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StatementRowAdd" }
+      responses:
+        "201":
+          description: Row added and tally recomputed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatementRowResult" }
+  /statement-rows/{rowId}:
+    parameters:
+      - { name: rowId, in: path, required: true, schema: { type: integer } }
+    patch:
+      operationId: updateStatementRow
+      tags: [documents]
+      summary: Correct, confirm, remove or restore a statement row (a reason is required for any change of values)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StatementRowUpdate" }
+      responses:
+        "200":
+          description: Row updated and tally recomputed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatementRowResult" }
+  /documents/{documentId}/statement/send:
+    parameters:
+      - { name: documentId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: sendStatementRows
+      tags: [documents]
+      summary: Send the rows of a statement document to a bank account's transactions, skipping duplicates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StatementSendInput" }
+      responses:
+        "200":
+          description: What was sent and what was skipped
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatementSendResult" }
+  /documents/{documentId}/statement/map:
+    parameters:
+      - { name: documentId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: mapStatementRows
+      tags: [documents]
+      summary: Suggest a head for every row of a statement document; code verifies that every row is covered
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StatementMapInput" }
+      responses:
+        "200":
+          description: Coverage and the rows that could not be mapped
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatementMapResult" }
+
   /legal-references:
     get:
       operationId: listLegalReferences
@@ -1313,6 +1699,110 @@ paths:
 
 components:
   schemas:
+    PodcastEpisode:
+      type: object
+      required: [id, slug, title, description, question, youtubeId, mediaUrl, mediaType, coverUrl, guests, category, durationMinutes, published, publishedAt, views, likes, comments, liked, createdAt]
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        title: { type: string }
+        description: { type: ["string", "null"] }
+        question: { type: ["string", "null"] }
+        youtubeId: { type: ["string", "null"] }
+        mediaUrl: { type: ["string", "null"], description: "Path under the API base, e.g. podcasts/3/media" }
+        mediaType: { type: ["string", "null"] }
+        coverUrl: { type: ["string", "null"], description: "Full image URL or a path under the API base" }
+        videoStatus: { type: ["string", "null"], description: "Cover + audio merged into a video - making, ready or failed" }
+        videoError: { type: ["string", "null"] }
+        guests: { type: ["string", "null"] }
+        category: { type: ["string", "null"] }
+        durationMinutes: { type: ["integer", "null"] }
+        published: { type: boolean }
+        publishedAt: { type: ["string", "null"], format: date-time }
+        views: { type: integer }
+        likes: { type: integer }
+        comments: { type: integer }
+        liked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    PodcastEpisodeDetail:
+      allOf:
+        - { $ref: "#/components/schemas/PodcastEpisode" }
+        - type: object
+          required: [commentList, more]
+          properties:
+            commentList: { type: array, items: { $ref: "#/components/schemas/PodcastComment" } }
+            more:
+              type: array
+              description: Other recent episodes
+              items: { $ref: "#/components/schemas/PodcastEpisode" }
+    PodcastEpisodeInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: ["string", "null"], maxLength: 8000 }
+        question: { type: ["string", "null"], maxLength: 300 }
+        youtubeUrl: { type: ["string", "null"], maxLength: 300 }
+        mediaObjectPath: { type: ["string", "null"] }
+        coverObjectPath: { type: ["string", "null"] }
+        guests: { type: ["string", "null"], maxLength: 300 }
+        category: { type: ["string", "null"], maxLength: 60 }
+        durationMinutes: { type: ["integer", "null"], minimum: 0, maximum: 1000 }
+        published: { type: boolean }
+    PodcastComment:
+      type: object
+      required: [id, episodeId, name, body, reply, pinned, hidden, createdAt]
+      properties:
+        id: { type: integer }
+        episodeId: { type: integer }
+        name: { type: string }
+        body: { type: string }
+        reply: { type: ["string", "null"] }
+        pinned: { type: boolean }
+        hidden: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    PodcastCommentInput:
+      type: object
+      required: [name, body]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        body: { type: string, minLength: 1, maxLength: 1500 }
+        website: { type: string, description: "Leave empty (spam trap)" }
+    PodcastCommentModeration:
+      type: object
+      properties:
+        hidden: { type: boolean }
+        pinned: { type: boolean }
+        reply: { type: ["string", "null"], maxLength: 1500 }
+    PodcastLikeResult:
+      type: object
+      required: [liked, likes]
+      properties:
+        liked: { type: boolean }
+        likes: { type: integer }
+    SessionInfo:
+      type: object
+      required: [id, current, device, ipPrefix, createdAt, lastSeenAt, expiresAt]
+      properties:
+        id: { type: string }
+        current: { type: boolean }
+        device: { type: string }
+        ipPrefix: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt: { type: ["string", "null"], format: date-time }
+        expiresAt: { type: string, format: date-time }
+    ChangePasswordBody:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 200 }
+        newPassword: { type: string, minLength: 8, maxLength: 200 }
+    SignInActivity:
+      type: object
+      required: [at, success]
+      properties:
+        at: { type: string, format: date-time }
+        success: { type: boolean }
+
     HealthStatus:
       type: object
       properties:
@@ -1346,7 +1836,7 @@ components:
 
     UserProfile:
       type: object
-      required: [id, email, displayName, workspace, role, onboarded]
+      required: [id, email, displayName, workspace, role, onboarded, isFirmAdmin, firm]
       properties:
         id: { type: integer }
         email: { type: string }
@@ -1362,13 +1852,112 @@ components:
         isSuperAdmin: { type: boolean, description: "True for the two platform super admins, who alone see legal-search spend and billing" }
         organisation: { type: ["string", "null"] }
         onboarded: { type: boolean }
+        mobile: { type: ["string", "null"] }
+        barEnrolment: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        isFirmAdmin: { type: boolean }
+        firm:
+          oneOf:
+            - { $ref: "#/components/schemas/Firm" }
+            - { type: "null" }
     SignUpBody:
       type: object
-      required: [email, password]
+      required: [email, password, displayName, firmName, mobile, role]
       properties:
         email: { type: string, format: email }
         password: { type: string, minLength: 8, maxLength: 200 }
         displayName: { type: string, minLength: 1, maxLength: 120 }
+        firmName: { type: string, minLength: 1, maxLength: 160 }
+        mobile: { type: string, minLength: 7, maxLength: 20 }
+        role: { $ref: "#/components/schemas/Profession" }
+        barEnrolment: { type: string, maxLength: 60 }
+        city: { type: string, maxLength: 80 }
+    Profession:
+      type: string
+      enum: [individual, advocate, chartered_accountant, investigation_officer]
+    Firm:
+      type: object
+      required: [id, name, hasLogo, logoUrl, address, phone, email, city, status, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        hasLogo: { type: boolean }
+        logoUrl: { type: ["string", "null"], description: "Path under the API base, e.g. firms/3/logo" }
+        address: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        status: { type: string, enum: [active, suspended] }
+        createdAt: { type: string, format: date-time }
+    FirmSummary:
+      allOf:
+        - { $ref: "#/components/schemas/Firm" }
+        - type: object
+          required: [userCount, caseCount, admins]
+          properties:
+            userCount: { type: integer }
+            caseCount: { type: integer }
+            admins: { type: array, items: { type: string } }
+    FirmCreate:
+      type: object
+      required: [name, admin]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        address: { type: string, maxLength: 400 }
+        phone: { type: string, maxLength: 20 }
+        email: { type: string, maxLength: 200 }
+        city: { type: string, maxLength: 80 }
+        admin: { $ref: "#/components/schemas/FirmUserCreate" }
+    FirmUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        address: { type: ["string", "null"], maxLength: 400 }
+        phone: { type: ["string", "null"], maxLength: 20 }
+        email: { type: ["string", "null"], maxLength: 200 }
+        city: { type: ["string", "null"], maxLength: 80 }
+        status: { type: string, enum: [active, suspended], description: "Super admin only" }
+        logoObjectPath: { type: ["string", "null"], description: "Object path of an uploaded logo image; null removes the logo" }
+    FirmUser:
+      type: object
+      required: [id, email, displayName, role, mobile, barEnrolment, city, isFirmAdmin, isSuperAdmin, isActive, firmId, createdAt]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        displayName: { type: string }
+        role: { type: string }
+        mobile: { type: ["string", "null"] }
+        barEnrolment: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        isFirmAdmin: { type: boolean }
+        isSuperAdmin: { type: boolean }
+        isActive: { type: boolean }
+        firmId: { type: ["integer", "null"] }
+        createdAt: { type: string, format: date-time }
+    FirmUserCreate:
+      type: object
+      required: [email, password, displayName, role]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 200 }
+        displayName: { type: string, minLength: 1, maxLength: 120 }
+        role: { $ref: "#/components/schemas/Profession" }
+        mobile: { type: string, maxLength: 20 }
+        barEnrolment: { type: string, maxLength: 60 }
+        city: { type: string, maxLength: 80 }
+        isFirmAdmin: { type: boolean }
+    FirmUserUpdate:
+      type: object
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 120 }
+        role: { $ref: "#/components/schemas/Profession" }
+        mobile: { type: ["string", "null"], maxLength: 20 }
+        barEnrolment: { type: ["string", "null"], maxLength: 60 }
+        city: { type: ["string", "null"], maxLength: 80 }
+        isFirmAdmin: { type: boolean }
+        isActive: { type: boolean }
+        isSuperAdmin: { type: boolean, description: "Super admin only" }
+        password: { type: string, minLength: 8, maxLength: 200, description: "Sets a new password" }
     SignInBody:
       type: object
       required: [email, password]
@@ -1382,6 +1971,9 @@ components:
         workspace: { type: string, enum: [client, investigation] }
         role: { type: string, enum: [individual, advocate, chartered_accountant, investigation_officer] }
         organisation: { type: ["string", "null"] }
+        mobile: { type: ["string", "null"], maxLength: 20 }
+        barEnrolment: { type: ["string", "null"], maxLength: 60 }
+        city: { type: ["string", "null"], maxLength: 80 }
     ServiceStatus:
       type: object
       required: [key, name, available, detail]
@@ -1428,7 +2020,7 @@ components:
       type: object
       required: [kind, title, dueDate, caseId, caseTitle]
       properties:
-        kind: { type: string, enum: [query_response, case_submission] }
+        kind: { type: string, enum: [query_response, case_submission, hearing, limitation] }
         title: { type: string }
         dueDate: { type: string, format: date }
         caseId: { type: integer }
@@ -1444,7 +2036,7 @@ components:
         referenceNumber: { type: ["string", "null"] }
         caseType:
           type: string
-          enum: [lokayukta_da, income_tax_scrutiny, income_tax_assessment, other_financial, custom]
+          enum: [civil_suit, criminal_matter, writ_petition, family_matrimonial, commercial_corporate, property_revenue, consumer_arbitration, labour_service, lokayukta_da, income_tax_scrutiny, income_tax_assessment, other_financial, custom]
         investigatingAuthority: { type: ["string", "null"] }
         jurisdiction: { type: ["string", "null"] }
         subjectName: { type: ["string", "null"], description: Person whose finances are under investigation }
@@ -1467,7 +2059,7 @@ components:
       properties:
         title: { type: string, minLength: 1 }
         referenceNumber: { type: ["string", "null"] }
-        caseType: { type: string, enum: [lokayukta_da, income_tax_scrutiny, income_tax_assessment, other_financial, custom] }
+        caseType: { type: string, enum: [civil_suit, criminal_matter, writ_petition, family_matrimonial, commercial_corporate, property_revenue, consumer_arbitration, labour_service, lokayukta_da, income_tax_scrutiny, income_tax_assessment, other_financial, custom] }
         investigatingAuthority: { type: ["string", "null"] }
         jurisdiction: { type: ["string", "null"] }
         subjectName: { type: ["string", "null"] }
@@ -1486,7 +2078,7 @@ components:
       properties:
         title: { type: string, minLength: 1 }
         referenceNumber: { type: ["string", "null"] }
-        caseType: { type: string, enum: [lokayukta_da, income_tax_scrutiny, income_tax_assessment, other_financial, custom] }
+        caseType: { type: string, enum: [civil_suit, criminal_matter, writ_petition, family_matrimonial, commercial_corporate, property_revenue, consumer_arbitration, labour_service, lokayukta_da, income_tax_scrutiny, income_tax_assessment, other_financial, custom] }
         investigatingAuthority: { type: ["string", "null"] }
         jurisdiction: { type: ["string", "null"] }
         subjectName: { type: ["string", "null"] }
@@ -1686,6 +2278,8 @@ components:
         familyMemberId: { type: ["integer", "null"] }
         documentIds: { type: array, items: { type: integer } }
         isEdited: { type: boolean, description: True when a user corrected imported values; originals preserved in history }
+        sourceDocumentId: { type: ["integer", "null"], description: Statement document this entry was read from }
+        sourcePage: { type: ["integer", "null"], description: Page of that document }
     TransactionDetail:
       allOf:
         - $ref: "#/components/schemas/Transaction"
@@ -2235,11 +2829,206 @@ components:
           description: Search indexing status
         indexMethod: { type: ["string", "null"], description: "text | vision | mixed" }
         indexedPages: { type: integer }
+        indexProgress: { type: ["string", "null"], description: "While reading: how far it has got, e.g. Read 3 of 8 pages" }
         visionPages: { type: integer, description: Pages read by the vision model (scanned or containing images) }
         indexedChunks: { type: integer }
         indexError: { type: ["string", "null"] }
         indexedAt: { type: ["string", "null"], format: date-time }
+        importAccountId: { type: ["integer", "null"], description: Bank account the statement rows are sent to as soon as reading finishes }
+        statement:
+          anyOf:
+            - { $ref: "#/components/schemas/StatementSummary" }
+            - { type: "null" }
+          description: Result of reading this document as a bank statement; null when it has no statement rows
         createdAt: { type: string, format: date-time }
+    StatementSummary:
+      type: object
+      required: [status, rowCount, totalDebit, totalCredit, gaps, flaggedRows, editedRows, sentRows]
+      properties:
+        status: { type: string, enum: [ties, does_not_tie, not_checkable] }
+        rowCount: { type: integer }
+        totalDebit: { type: number }
+        totalCredit: { type: number }
+        openingBalance: { type: ["number", "null"] }
+        closingBalance: { type: ["number", "null"] }
+        gaps: { type: integer, description: Places where the running balance does not follow from the rows read }
+        flaggedRows: { type: integer, description: Rows to check against the original page }
+        editedRows: { type: integer }
+        sentRows: { type: integer, description: Rows already sent to Transactions }
+    StatementGap:
+      type: object
+      required: [page, expected, printed, gap, kind]
+      properties:
+        page: { type: integer }
+        rowNo: { type: ["integer", "null"], description: The row at which the gap shows }
+        expected: { type: number, description: Balance the rows before this point add up to }
+        printed: { type: number, description: Balance printed on the statement at this point }
+        gap: { type: number, description: "printed - expected: positive = a credit of this amount is unaccounted, negative = a debit" }
+        kind: { type: string, enum: [row, between_pages, printed_total] }
+        note: { type: string }
+    StatementTally:
+      type: object
+      required: [status, rowCount, totalDebit, totalCredit, breaks, flaggedRows, editedRows, readers, warnings, updatedAt]
+      properties:
+        status: { type: string, enum: [ties, does_not_tie, not_checkable] }
+        openingBalance: { type: ["number", "null"] }
+        closingBalance: { type: ["number", "null"] }
+        rowCount: { type: integer }
+        totalDebit: { type: number }
+        totalCredit: { type: number }
+        printedTotalDebit: { type: ["number", "null"] }
+        printedTotalCredit: { type: ["number", "null"] }
+        breaks: { type: array, items: { $ref: "#/components/schemas/StatementGap" } }
+        flaggedRows: { type: integer }
+        editedRows: { type: integer }
+        readers: { type: array, items: { type: string }, description: "How the rows were read: code, or the names of the AI readers" }
+        warnings: { type: array, items: { type: string } }
+        updatedAt: { type: string, format: date-time }
+    StatementRow:
+      type: object
+      required: [id, documentId, page, seq, kind, dateText, ref, particulars, check, reader, isConfirmed, isEdited, isAdded, isRemoved, needsReview, origDateText, origRef, origParticulars]
+      properties:
+        id: { type: integer }
+        documentId: { type: integer }
+        page: { type: integer }
+        seq: { type: integer, description: Position in the statement }
+        rowNo: { type: ["integer", "null"], description: Row number used in answers and references; null for summary lines }
+        kind: { type: string, enum: [txn, brought_forward, carried_forward, total] }
+        dateText: { type: string, description: Date as printed }
+        txnDate: { type: ["string", "null"], format: date }
+        ref: { type: string }
+        particulars: { type: string }
+        debit: { type: ["number", "null"] }
+        credit: { type: ["number", "null"] }
+        balance: { type: ["number", "null"] }
+        check: { type: string, enum: [ok, corrected, review, opening, unchecked, summary] }
+        reader: { type: string, enum: [code, reader_a, reader_b, both, reread, user] }
+        flag: { type: ["string", "null"], description: Why a person should look at this row }
+        needsReview: { type: boolean }
+        isConfirmed: { type: boolean }
+        isEdited: { type: boolean }
+        isAdded: { type: boolean }
+        isRemoved: { type: boolean }
+        editReason: { type: ["string", "null"] }
+        origDateText: { type: string }
+        origRef: { type: string }
+        origParticulars: { type: string }
+        origDebit: { type: ["number", "null"] }
+        origCredit: { type: ["number", "null"] }
+        origBalance: { type: ["number", "null"] }
+        suggestedCategory: { type: ["string", "null"] }
+        suggestedParty: { type: ["string", "null"] }
+        suggestionReason: { type: ["string", "null"] }
+        transactionId: { type: ["integer", "null"] }
+    DocumentStatement:
+      type: object
+      required: [documentId, caseId, name, pageCount, hasPageImages, reading, rows]
+      properties:
+        documentId: { type: integer }
+        caseId: { type: integer }
+        name: { type: string }
+        pageCount: { type: integer }
+        hasPageImages: { type: boolean, description: Page images are available (PDF and image files) }
+        reading: { type: boolean, description: The document is being read right now }
+        readError: { type: ["string", "null"] }
+        tally:
+          anyOf:
+            - { $ref: "#/components/schemas/StatementTally" }
+            - { type: "null" }
+        rows: { type: array, items: { $ref: "#/components/schemas/StatementRow" } }
+    StatementRowUpdate:
+      type: object
+      properties:
+        date: { type: string }
+        ref: { type: string }
+        particulars: { type: string }
+        debit: { type: ["number", "null"] }
+        credit: { type: ["number", "null"] }
+        balance: { type: ["number", "null"] }
+        confirmed: { type: boolean, description: The row was checked against the original and is right as read }
+        removed: { type: boolean, description: "true: this line is not a transaction on the page; false: restore it" }
+        reason: { type: string, description: Required when values change or a row is removed or restored }
+    StatementRowAdd:
+      type: object
+      required: [page, date, particulars, reason]
+      properties:
+        afterRowId: { type: ["integer", "null"], description: The new row is placed after this row; null places it first }
+        page: { type: integer, minimum: 1 }
+        date: { type: string }
+        ref: { type: string }
+        particulars: { type: string }
+        debit: { type: ["number", "null"] }
+        credit: { type: ["number", "null"] }
+        balance: { type: ["number", "null"] }
+        reason: { type: string, minLength: 3 }
+    StatementRowResult:
+      type: object
+      required: [row, tally]
+      properties:
+        row: { $ref: "#/components/schemas/StatementRow" }
+        tally: { $ref: "#/components/schemas/StatementTally" }
+        notice: { type: ["string", "null"], description: Something the user should know about the effect of the change }
+    StatementSendInput:
+      type: object
+      required: [bankAccountId]
+      properties:
+        bankAccountId: { type: integer }
+    StatementSendResult:
+      type: object
+      required: [rows, sent, alreadySent, duplicatesSkipped, skipped, flaggedSent, warnings]
+      properties:
+        statementId: { type: ["integer", "null"] }
+        rows: { type: integer, description: Transaction rows in the document }
+        sent: { type: integer }
+        alreadySent: { type: integer }
+        duplicatesSkipped: { type: integer }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [page, reason]
+            properties:
+              rowNo: { type: ["integer", "null"] }
+              page: { type: integer }
+              reason: { type: string }
+        flaggedSent: { type: integer }
+        tallyStatus: { type: ["string", "null"] }
+        warnings: { type: array, items: { type: string } }
+    StatementMapInput:
+      type: object
+      properties:
+        remap: { type: boolean, description: Map every row again instead of only rows without a suggestion }
+    StatementMapResult:
+      type: object
+      required: [total, mapped, byModel, byRule, unmappedRows, byHead]
+      properties:
+        total: { type: integer }
+        mapped: { type: integer }
+        byModel: { type: integer }
+        byRule: { type: integer }
+        unmappedRows:
+          type: array
+          items:
+            type: object
+            required: [rowNo, page, date, particulars]
+            properties:
+              rowNo: { type: integer }
+              page: { type: integer }
+              date: { type: string }
+              particulars: { type: string }
+              debit: { type: ["number", "null"] }
+              credit: { type: ["number", "null"] }
+              reason: { type: ["string", "null"] }
+        byHead:
+          type: array
+          items:
+            type: object
+            required: [head, entries, debit, credit]
+            properties:
+              head: { type: string }
+              entries: { type: integer }
+              debit: { type: number }
+              credit: { type: number }
     DocumentInput:
       type: object
       required: [name, category, objectPath, sha256, sizeBytes, contentType]
@@ -2255,6 +3044,7 @@ components:
         contentType: { type: string }
         financialYear: { type: ["string", "null"] }
         previousVersionId: { type: ["integer", "null"] }
+        importToAccountId: { type: ["integer", "null"], description: Send the statement rows to this bank account as soon as the document has been read }
     DocumentUpdate:
       type: object
       properties:

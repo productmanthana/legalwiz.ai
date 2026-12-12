@@ -83,8 +83,16 @@ export function buildStatementTables(rows: StoredRow[], creditRefs: string[], de
   eLines.push(`| | | **TOTAL** | | **${inr(totalCr)}** | **${totalDr ? inr(totalDr) : ""}** | |`);
   if (totalDr) eLines.push(`| | | **NET (credits − debits)** | | **${inr(round2(totalCr - totalDr))}** | | |`);
 
+  // Credits only: the debit and net columns would stay empty, so they are left out.
+  const dropCols = (lines: string[], drop: number[]) =>
+    totalDr || picked.some((p) => p.side === "debit")
+      ? lines
+      : lines.map((l) => {
+          const c = l.split("|");
+          return c.filter((_, i) => !drop.includes(i)).join("|");
+        });
   return {
-    tables: { monthly: mLines.join("\n"), entries: eLines.join("\n") } satisfies StatementTables,
+    tables: { monthly: dropCols(mLines, [5, 6]).join("\n"), entries: dropCols(eLines, [6]).join("\n") } satisfies StatementTables,
     summary: {
       creditEntries: picked.filter((p) => p.side === "credit").length,
       debitEntries: picked.filter((p) => p.side === "debit").length,
@@ -101,10 +109,13 @@ export function buildStatementTables(rows: StoredRow[], creditRefs: string[], de
   };
 }
 
-/** Replaces [[S1:monthly]] / [[S1:entries]] markers with the stored tables. */
-export function expandStatementMarkers(answer: string, tables: Map<string, StatementTables>): string {
-  return answer.replace(/\[\[\s*(S\d+)\s*:\s*(monthly|entries)\s*\]\]/g, (m, id: string, kind: "monthly" | "entries") => {
-    const t = tables.get(id);
-    return t ? `\n\n${t[kind]}\n\n` : m;
+/**
+ * Replaces [[S1:monthly]] / [[S1:entries]] (statement tables) and [[M1:summary]] / [[M1:rows]]
+ * (mapping tables) markers with the tables built in code.
+ */
+export function expandStatementMarkers(answer: string, tables: Map<string, Record<string, string>>): string {
+  return answer.replace(/\[\[\s*([SM]\d+)\s*:\s*(monthly|entries|summary|rows)\s*\]\]/g, (m, id: string, kind: string) => {
+    const t = tables.get(id)?.[kind];
+    return t ? `\n\n${t}\n\n` : m;
   });
 }

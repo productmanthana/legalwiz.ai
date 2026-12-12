@@ -53,7 +53,7 @@ function MatchCard({ m, canReview }: { m: TransactionMatch; canReview: boolean }
           <span className="flex items-center gap-1.5"><span className="h-1.5 w-14 rounded-full bg-muted overflow-hidden"><span className="block h-full bg-[hsl(var(--teal))]" style={{ width: `${m.confidence}%` }} /></span><span className="num">{m.confidence}%</span></span>
         </span>
       </div>
-      <div className="grid md:grid-cols-[1fr_auto_1fr] gap-2 px-4 py-2 items-center">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2 px-4 py-2 items-center">
         <div><div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Source</div>{m.sourceTransactions.map((t) => <TxnLine key={t.id} t={t} />)}</div>
         <ArrowRight className="h-4 w-4 text-muted-foreground hidden md:block" />
         <div><div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Corresponding</div>{m.targetTransactions.map((t) => <TxnLine key={t.id} t={t} />)}</div>
@@ -114,7 +114,7 @@ function Body({ c }: { c: Case }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h2 className="font-display text-xl">Reconciliation</h2><p className="text-xs text-muted-foreground max-w-2xl">Matching links movements between accounts so the same money is not counted twice. A match describes how funds moved; it does not establish their legal character.</p></div>
-        {a.canEdit && <div className="flex gap-2">
+        {a.canEdit && <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setOpen(true)} data-testid="button-manual-match"><Plus />Manual match</Button>
           <Button disabled={run.isPending} onClick={() => run.mutate({ caseId }, { onSuccess: (r) => { refresh(); toast({ title: `${n(r.count)} candidate matches`, description: r.message ?? "Review each before approving." }); }, onError: (e) => toast({ title: "Run failed", description: errMsg(e), variant: "destructive" }) })} data-testid="button-run-matching">
             {run.isPending ? <Loader2 className="animate-spin" /> : <GitCompareArrows />}Run matching engine</Button>
@@ -143,7 +143,7 @@ function Body({ c }: { c: Case }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[92dvh] overflow-y-auto">
           <DialogHeader><DialogTitle className="font-display font-medium text-xl">Create manual match</DialogTitle><DialogDescription>Select the outgoing side and the corresponding side. Your note is stored with the match.</DialogDescription></DialogHeader>
-          <div className="grid md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Picker label="Source transactions" selected={src} setSelected={setSrc} caseId={caseId} />
             <Picker label="Corresponding transactions" selected={tgt} setSelected={setTgt} caseId={caseId} />
             <Field label="Match type"><select className={nativeSelect} value={mt} onChange={(e) => setMt(e.target.value as ManualMatchInputMatchType)} data-testid="select-match-type">{MATCH_TYPES.map((x) => <option key={x} value={x}>{human(x)}</option>)}</select></Field>

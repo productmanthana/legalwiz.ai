@@ -14,7 +14,7 @@ function Filters({ value, onChange }: { value: typeof EMPTY; onChange: (v: typeo
   const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
   const lbl = "text-[10.5px] uppercase tracking-wide font-semibold text-muted-foreground mb-1 block";
   return (
-    <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_auto_auto_auto] items-end">
+    <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_auto_auto_auto] items-end">
       <label><span className={lbl}>User</span><Input placeholder="Name or email" value={value.user} onChange={set("user")} data-testid="input-audit-user" /></label>
       <label><span className={lbl}>Action</span><Input placeholder="e.g. classify, upload" value={value.action} onChange={set("action")} data-testid="input-audit-action" /></label>
       <label><span className={lbl}>Case</span><Input placeholder="Case title" value={value.caseTitle} onChange={set("caseTitle")} data-testid="input-audit-case" /></label>
@@ -59,7 +59,7 @@ function AuditLog() {
                     <td className="text-xs max-w-[180px] truncate">{e.caseId ? <Link href={`/cases/${e.caseId}`} className="hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.caseTitle ?? `Case ${e.caseId}`}</Link> : "—"}</td>
                     <td className="max-w-[360px] truncate">{e.summary ?? "—"}</td>
                   </tr>
-                  {open === e.id && <tr className="bg-muted/40"><td colSpan={6}><div className="grid md:grid-cols-2 gap-3 py-1">
+                  {open === e.id && <tr className="bg-muted/40"><td colSpan={6}><div className="grid grid-cols-1 md:grid-cols-2 gap-3 py-1">
                     <div><div className="text-[10px] uppercase font-semibold text-muted-foreground mb-1">Previous</div><pre className="num text-[11px] whitespace-pre-wrap break-all bg-card border rounded p-2 max-h-52 overflow-auto">{e.previousValue ?? "—"}</pre></div>
                     <div><div className="text-[10px] uppercase font-semibold text-muted-foreground mb-1">New</div><pre className="num text-[11px] whitespace-pre-wrap break-all bg-card border rounded p-2 max-h-52 overflow-auto">{e.newValue ?? "—"}</pre></div>
                   </div></td></tr>}

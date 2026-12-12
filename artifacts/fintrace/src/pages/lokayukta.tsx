@@ -72,7 +72,7 @@ function Body({ c }: { c: Case }) {
           <Panel><EmptyState icon={<Calculator className="h-6 w-6" />} title="No check period configured" body="Add a financial period of type check_period on the case overview. The DA statement is computed against it."
             action={<Link href={`/cases/${caseId}`} className="text-sm underline text-primary">Go to overview</Link>} /></Panel>
         ) : (
-          <div className="grid xl:grid-cols-[1.5fr_1fr] gap-5">
+          <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_1fr] gap-5">
             <div className="rounded-lg border bg-card shadow-sm overflow-hidden rise">
               <div className="px-5 py-4 border-b bg-sidebar text-sidebar-foreground flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -87,15 +87,15 @@ function Body({ c }: { c: Case }) {
                 return (
                   <div key={code} className="border-b">
                     <div className="flex items-center gap-3 px-5 py-3 bg-muted/40">
-                      <span className="h-7 w-7 rounded-md bg-primary text-primary-foreground grid place-items-center font-display text-base">{code}</span>
+                      <span className="h-7 w-7 rounded-md bg-primary text-primary-foreground grid grid-cols-1 place-items-center font-display text-base">{code}</span>
                       <span className="font-semibold text-sm flex-1">{x.label}</span>
                       <Money v={x.amount} className="text-base font-semibold" />
                     </div>
-                    <table className="w-full text-[12.5px] dense-table">
+                    <div className="overflow-x-auto"><table className="w-full text-[12.5px] dense-table">
                       <tbody>{x.lines.map((l, i) => (
                         <tr key={i}><td className="!pl-14 !whitespace-normal"><div>{l.label}</div><div className="text-[11px] text-muted-foreground">{l.basis}{l.sourceKind ? ` · ${human(l.sourceKind)} #${l.sourceId}` : ""}</div></td><td className="text-right align-top"><Money v={l.amount} /></td></tr>
                       ))}{!x.lines.length && <tr><td className="!pl-14 text-xs text-muted-foreground">No lines</td><td /></tr>}</tbody>
-                    </table>
+                    </table></div>
                   </div>
                 );
               })}

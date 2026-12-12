@@ -4,3 +4,7 @@ export * from "./finance";
 export * from "./investigation";
 export * from "./kanoon";
 export * from "./briefs";
+export * from "./podcasts";
+export * from "./declarations";
+export * from "./practice";
+export * from "./news";

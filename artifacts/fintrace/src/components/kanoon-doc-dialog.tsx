@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tag } from "@/components/common";
 import { JudgmentChat } from "@/components/judgment-chat";
-import { KanoonAttribution } from "@/components/kanoon-attribution";
 import { errMsg } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -140,7 +139,7 @@ export function KanoonDocDialog({ doc, onClose, onOpen }: { doc: KanoonDocRef | 
 
               {tab === "fragments" && (
                 <div className="space-y-3">
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <div className="relative flex-1"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-8" placeholder="Words to find, e.g. known sources of income" value={fragQuery} onChange={(e) => setFragQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadFragments()} data-testid="input-fragment-query" /></div>
                     <Button size="sm" onClick={loadFragments} disabled={frag.loading || fragQuery.trim().length < 2} data-testid="button-find-paragraphs">{frag.loading ? <Loader2 className="animate-spin" /> : <Quote />}Find</Button>
                   </div>
@@ -175,9 +174,8 @@ export function KanoonDocDialog({ doc, onClose, onOpen }: { doc: KanoonDocRef | 
             </div>
 
             <div className="border-t p-3 flex flex-wrap gap-2 items-center justify-end">
-              <KanoonAttribution className="mr-auto" />
               <Button variant="outline" size="sm" asChild><a href={`${import.meta.env.BASE_URL}api/legal-kanoon/doc/${encodeURIComponent(doc?.tid ?? "")}/pdf`} data-testid="button-doc-pdf"><Download />Download PDF (A4)</a></Button>
-              {meta.url && <Button variant="outline" size="sm" asChild><a href={meta.url} target="_blank" rel="noreferrer"><ExternalLink />Open on Indian Kanoon</a></Button>}
+              {meta.url && <Button variant="outline" size="sm" asChild><a href={meta.url} target="_blank" rel="noreferrer"><ExternalLink />Open source</a></Button>}
               <Button size="sm" onClick={() => setChat(true)} disabled={!state.text} data-testid="button-doc-ask-ai"><MessageSquare />Ask AI about this judgment</Button>
             </div>
           </>

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, gte, sql } from "drizzle-orm";
+import { logger } from "./logger";
 import {
   db,
   kanoonDocumentsTable,
@@ -77,20 +78,41 @@ export function kanoonConfigured(): boolean {
 async function call(path: string, form: Record<string, string> = {}, opts: { raw?: boolean } = {}): Promise<Record<string, unknown>> {
   const key = apiKey();
   if (!key) throw new Error("Indian Kanoon API is not configured");
-  const res = await fetch(`${BASE}${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Token ${key}`,
-      Accept: opts.raw ? "text/html" : "application/json",
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams(form).toString(),
-    signal: AbortSignal.timeout(25_000),
-  });
-  if (!res.ok) throw new Error(`Indian Kanoon API returned ${res.status}`);
-  const type = res.headers.get("content-type") ?? "";
-  if (opts.raw || !type.includes("json")) return { raw: await res.text() };
-  return (await res.json()) as Record<string, unknown>;
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(`${BASE}${path}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Token ${key}`,
+          Accept: opts.raw ? "text/html" : "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams(form).toString(),
+        signal: AbortSignal.timeout(18_000),
+      });
+      if (!res.ok) {
+        const retryable = res.status === 429 || res.status >= 500;
+        logger.warn({ path, status: res.status, attempt }, "Indian Kanoon API non-OK response");
+        if (retryable && attempt < 2) {
+          await new Promise((r) => setTimeout(r, 400));
+          continue;
+        }
+        throw new Error(`Indian Kanoon API returned ${res.status}`);
+      }
+      const type = res.headers.get("content-type") ?? "";
+      if (opts.raw || !type.includes("json")) return { raw: await res.text() };
+      return (await res.json()) as Record<string, unknown>;
+    } catch (err) {
+      lastErr = err;
+      logger.warn({ path, attempt, err: err instanceof Error ? err.message : String(err) }, "Indian Kanoon API request failed");
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Indian Kanoon API request failed");
 }
 
 /** `found` comes back as "1 - 10 of 3066"; take the total. */
@@ -192,7 +214,10 @@ export async function searchKanoon(query: string, opts: { page?: number; userId?
   // Indian Kanoon takes every filter inline in the query text as `key:value`.
   // Sending them as separate form fields is silently ignored by the API.
   const parts = [query];
-  if (f.doctypes) parts.push(`doctypes:${f.doctypes}`);
+  const doctypes = f.doctypes
+    ? f.doctypes.split(",").map((s) => s.trim()).filter(Boolean).join(",")
+    : undefined;
+  if (doctypes) parts.push(`doctypes:${doctypes}`);
   const from = toKanoonDate(f.fromDate);
   const to = toKanoonDate(f.toDate);
   if (from) parts.push(`fromdate:${from}`);

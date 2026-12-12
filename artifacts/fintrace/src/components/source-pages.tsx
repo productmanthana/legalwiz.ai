@@ -13,7 +13,7 @@ function PageThumb({ c, onOpen }: { c: PageRef; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} title={c.label} data-testid={`source-page-${c.id}-${c.page}`}
       className="w-44 shrink-0 rounded-md border bg-card overflow-hidden text-left hover:border-primary">
-      {failed ? <div className="h-56 grid place-items-center bg-muted"><FileText className="h-6 w-6 text-muted-foreground" /></div>
+      {failed ? <div className="h-56 grid grid-cols-1 place-items-center bg-muted"><FileText className="h-6 w-6 text-muted-foreground" /></div>
         : <img src={pageUrl(c)} alt={c.label} loading="lazy" onError={() => setFailed(true)} className="h-56 w-full object-cover object-top bg-white" />}
       <div className="px-1.5 py-1 text-[10px] leading-tight truncate">Page {c.page}</div>
       <div className="px-1.5 pb-1 text-[10px] leading-tight text-muted-foreground truncate">{c.label.replace(/, p\. \d+$/, "")}</div>

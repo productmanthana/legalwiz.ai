@@ -203,29 +203,35 @@ function renderLegal(d: LegalDoc, p: Profile): Promise<{ buffer: Buffer; pages: 
       doc.font(font).fontSize(size);
       return doc.heightOfString(pdfText(text), { width: W });
     };
+    // A draft that carries its own signature block (general mode) gets no added closing.
+    const sig = d.signature;
     const closingHeight =
-      LH * (p.closeBefore + p.closeDate + p.closeSign + (d.note ? p.closeNote : 0)) +
-      measure(`Place: ${d.place}`, 10.5, "Times-Roman") +
-      measure(`Date: ${d.date}`, 10.5, "Times-Roman") +
-      measure("Yours faithfully,", 10.5, "Times-Roman") +
-      measure(d.signature.name, 10.5, "Times-Bold") +
-      d.signature.lines.reduce((h, line) => h + measure(line, 10.5, "Times-Roman"), 0) +
+      LH * ((sig ? p.closeBefore + p.closeDate + p.closeSign : 0) + (d.note ? p.closeNote : 0)) +
+      (sig
+        ? measure(`Place: ${d.place}`, 10.5, "Times-Roman") +
+          measure(`Date: ${d.date}`, 10.5, "Times-Roman") +
+          measure("Yours faithfully,", 10.5, "Times-Roman") +
+          measure(sig.name, 10.5, "Times-Bold") +
+          sig.lines.reduce((h, line) => h + measure(line, 10.5, "Times-Roman"), 0)
+        : 0) +
       (d.note ? measure(d.note, 8, "Times-Italic") : 0);
 
     const beforeClosing = doc.bufferedPageRange().count;
     if (doc.y + closingHeight > doc.page.height - doc.page.margins.bottom) doc.addPage();
 
-    doc.moveDown(p.closeBefore);
-    left(`Place: ${d.place}`, 10.5);
-    left(`Date: ${d.date}`, 10.5);
-    doc.moveDown(p.closeDate);
-    const sign = (text: string, bold = false) => {
-      doc.font(bold ? "Times-Bold" : "Times-Roman").fontSize(10.5).fillColor("#000").text(pdfText(text), M, doc.y, { width: W, align: "right" });
-    };
-    sign("Yours faithfully,");
-    doc.moveDown(p.closeSign);
-    sign(d.signature.name, true);
-    for (const line of d.signature.lines) sign(line);
+    if (sig) {
+      doc.moveDown(p.closeBefore);
+      left(`Place: ${d.place}`, 10.5);
+      left(`Date: ${d.date}`, 10.5);
+      doc.moveDown(p.closeDate);
+      const sign = (text: string, bold = false) => {
+        doc.font(bold ? "Times-Bold" : "Times-Roman").fontSize(10.5).fillColor("#000").text(pdfText(text), M, doc.y, { width: W, align: "right" });
+      };
+      sign("Yours faithfully,");
+      doc.moveDown(p.closeSign);
+      sign(sig.name, true);
+      for (const line of sig.lines) sign(line);
+    }
 
     if (d.note) {
       doc.moveDown(p.closeNote);
@@ -359,13 +365,15 @@ export async function renderLegalDocx(d: LegalDoc): Promise<Buffer> {
     for (const v of d.verification) children.push(p([run(v.replace("{{LAST}}", String(n)))], { align: AlignmentType.JUSTIFIED }));
   }
 
-  children.push(p([run(`Place: ${d.place}`, { size: 21 })], { before: 240, after: 40 }));
-  children.push(p([run(`Date: ${d.date}`, { size: 21 })], { after: 400 }));
-  const sign = (text: string, bold = false) => children.push(p([run(text, { bold, size: 21 })], { align: AlignmentType.RIGHT, after: 40 }));
-  sign("Yours faithfully,");
-  children.push(p([], { after: 400 }));
-  sign(d.signature.name, true);
-  for (const line of d.signature.lines) sign(line);
+  if (d.signature) {
+    children.push(p([run(`Place: ${d.place}`, { size: 21 })], { before: 240, after: 40 }));
+    children.push(p([run(`Date: ${d.date}`, { size: 21 })], { after: 400 }));
+    const sign = (text: string, bold = false) => children.push(p([run(text, { bold, size: 21 })], { align: AlignmentType.RIGHT, after: 40 }));
+    sign("Yours faithfully,");
+    children.push(p([], { after: 400 }));
+    sign(d.signature.name, true);
+    for (const line of d.signature.lines) sign(line);
+  }
   if (d.note) children.push(p([run(d.note, { italic: true, size: 16 })], { align: AlignmentType.JUSTIFIED, before: 300 }));
 
   const doc = new DocxDocument({

@@ -2,7 +2,11 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { seedDemoAccounts, seedLegalLibrary } from "./lib/demo";
 import { seedSuperAdmins } from "./lib/superAdmin";
+import { ensureFirms } from "./lib/firms";
 import { runDueWatches } from "./lib/legalWatch";
+import { resumeInterruptedReads } from "./lib/documentIndex";
+import { resumePodcastVideos } from "./lib/podcastVideo";
+import { runNewsDesk } from "./lib/newsDesk";
 
 const rawPort = process.env["PORT"];
 
@@ -28,15 +32,29 @@ app.listen(port, (err) => {
   // Make sure the starter legal library exists; only missing entries are added.
   seedLegalLibrary().catch((e) => logger.error({ err: e }, "Seeding legal library failed"));
 
-  // Ready-to-use demo logins (lawyer + Lokayukta client) with a labelled demo case.
-  seedDemoAccounts().catch((e) => logger.error({ err: e }, "Seeding demo accounts failed"));
+  // Ready-to-use demo logins (lawyer + Lokayukta client) with a labelled demo case, the platform
+  // super admin, then a firm for every account that has none.
+  (async () => {
+    await seedDemoAccounts().catch((e) => logger.error({ err: e }, "Seeding demo accounts failed"));
+    await seedSuperAdmins().catch((e) => logger.error({ err: e }, "Seeding super admins failed"));
+    await ensureFirms().catch((e) => logger.error({ err: e }, "Placing accounts in firms failed"));
+  })();
 
-  // The two platform super admins (legal-search spend, billing, full audit history).
-  seedSuperAdmins().catch((e) => logger.error({ err: e }, "Seeding super admins failed"));
+  // Documents whose reading was cut off by a restart are read again.
+  resumeInterruptedReads().catch((e) => logger.error({ err: e }, "Resuming interrupted document readings failed"));
+  resumePodcastVideos().catch((e) => logger.error({ err: e }, "Resuming podcast videos failed"));
 
   // Case-watch alerts: one automatic Indian Kanoon search a day per enabled watch.
   // The 23-hour guard means a restart never repeats a paid search.
   const runWatches = () => runDueWatches().catch((e) => logger.error({ err: e }, "Case watch run failed"));
   setTimeout(runWatches, 60_000).unref();
   setInterval(runWatches, 60 * 60 * 1000).unref();
+
+  // vakilgenius News: in the live app the desk writes new stories every 6 hours (capped per day).
+  // In development it runs only when a super admin presses "Write new stories now".
+  if (process.env.NODE_ENV === "production") {
+    const runNews = () => runNewsDesk().catch((e) => logger.error({ err: e }, "News desk run failed"));
+    setTimeout(runNews, 5 * 60_000).unref();
+    setInterval(runNews, 6 * 60 * 60 * 1000).unref();
+  }
 });

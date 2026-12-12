@@ -9,7 +9,8 @@ import {
   ObjectPermission,
   setObjectAclPolicy,
 } from './objectAcl';
-import { LOCAL_UPLOAD_ROUTE, LocalFile, localObjectDir } from './localObjectStorage';
+import { readFile } from 'fs/promises';
+import { LOCAL_UPLOAD_ROUTE, LocalFile, localObjectDir, saveLocalObject } from './localObjectStorage';
 
 /** A stored object: a GCS file, or a disk file when LOCAL_OBJECT_DIR is set. */
 export type StoredFile = File | LocalFile;
@@ -31,7 +32,9 @@ export const objectStorageClient = new Storage({
     },
     universe_domain: 'googleapis.com',
   },
-  projectId: '',
+  // Object reads and writes do not use the project id, but this version of the storage
+  // library refuses to run with an empty one ("Unable to detect a Project Id").
+  projectId: 'replit',
 });
 
 export class ObjectNotFoundError extends Error {
@@ -141,6 +144,18 @@ export class ObjectStorageService {
     });
   }
 
+  /** Stores a file made on the server (e.g. a merged podcast video) and returns its /objects/... path. */
+  async saveObjectEntityFromFile(localPath: string, contentType: string): Promise<string> {
+    const id = randomUUID();
+    if (localObjectDir()) {
+      await saveLocalObject(id, await readFile(localPath), contentType);
+      return `/objects/uploads/${id}`;
+    }
+    const { bucketName, objectName } = parseObjectPath(`${this.getPrivateObjectDir()}/uploads/${id}`);
+    await objectStorageClient.bucket(bucketName).upload(localPath, { destination: objectName, contentType, resumable: true });
+    return `/objects/uploads/${id}`;
+  }
+
   async getObjectEntityFile(objectPath: string): Promise<StoredFile> {
     if (!objectPath.startsWith('/objects/')) {
       throw new ObjectNotFoundError();
@@ -171,6 +186,15 @@ export class ObjectStorageService {
       throw new ObjectNotFoundError();
     }
     return objectFile;
+  }
+
+  /** Removes a stored file for good. A file that is already gone counts as removed. */
+  async deleteObjectEntity(objectPath: string): Promise<void> {
+    try {
+      await (await this.getObjectEntityFile(objectPath)).delete();
+    } catch (e) {
+      if (!(e instanceof ObjectNotFoundError)) throw e;
+    }
   }
 
   normalizeObjectEntityPath(rawPath: string): string {

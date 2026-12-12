@@ -5,6 +5,7 @@
  * FINTRACE API
  * OpenAPI spec version: 0.1.0
  */
+import type { Firm } from './firm';
 import type { UserProfileRole } from './userProfileRole';
 import type { UserProfileWorkspace } from './userProfileWorkspace';
 
@@ -22,4 +23,12 @@ export interface UserProfile {
   /** @nullable */
   organisation?: string | null;
   onboarded: boolean;
+  /** @nullable */
+  mobile?: string | null;
+  /** @nullable */
+  barEnrolment?: string | null;
+  /** @nullable */
+  city?: string | null;
+  isFirmAdmin: boolean;
+  firm: Firm | null;
 }
