@@ -21,7 +21,7 @@ const toc = [
 ] as const;
 
 export default function LegalNoticePage() {
-  useSeo({ title: "Disclaimer, terms & privacy", description: "janatakanoon.ai is a legal information and case-management platform. Read the disclaimer, terms of use, comment rules, privacy notice and Grievance Officer details." });
+  useSeo({ title: "Disclaimer, terms & privacy", description: "JanataKanoon.ai is a legal information and case-management platform. Read the disclaimer, terms of use, comment rules, privacy notice and Grievance Officer details." });
   const g = GRIEVANCE_OFFICER;
   // Links like /terms#privacy from other pages: scroll to that part once it is drawn.
   useEffect(() => {
@@ -41,9 +41,9 @@ export default function LegalNoticePage() {
 
           <div className="mt-8">
             <Section id="disclaimer" title="Disclaimer">
-              <p><strong>For information only.</strong> janatakanoon.ai is a technology platform for legal research, record-keeping and case organisation. Everything on it — judgment summaries, AI answers, drafts, podcasts and articles — is general information and education. It is <strong>not legal advice</strong> and is not a substitute for advice from an advocate who has examined your facts.</p>
+              <p><strong>For information only.</strong> JanataKanoon.ai is a technology platform for legal research, record-keeping and case organisation. Everything on it — judgment summaries, AI answers, drafts, podcasts and articles — is general information and education. It is <strong>not legal advice</strong> and is not a substitute for advice from an advocate who has examined your facts.</p>
               <p><strong>No solicitation or advertisement.</strong> The Bar Council of India Rules (Part VI, Chapter II, Rule 36) do not permit advocates to solicit work or advertise. Nothing on this website is intended to solicit work or advertise any advocate or firm. Visitors come here of their own accord, and any information obtained is used at the visitor's own choice and risk.</p>
-              <p><strong>No advocate–client relationship.</strong> Using this website, the AI assistant, sending a message or commenting does not create an advocate–client relationship with janatakanoon.ai, its founders, podcast guests or any advocate.</p>
+              <p><strong>No advocate–client relationship.</strong> Using this website, the AI assistant, sending a message or commenting does not create an advocate–client relationship with JanataKanoon.ai, its founders, podcast guests or any advocate.</p>
               <p><strong>AI can be wrong.</strong> AI answers and summaries can contain mistakes. Every judgment named by the AI is checked against the source where possible and marked when it could not be confirmed. Always read the official judgment or order from the court's own website before relying on it in any proceeding.</p>
               <p><strong>Judgments and court records.</strong> Judgments and orders are reproduced for information under Section 52(1)(q) of the Copyright Act, 1957. Copies, headnotes and summaries here are not certified copies. Case data shown from public court sources may be incomplete or delayed.</p>
               <p><strong>No comment on pending matters.</strong> Discussion of judgments and the law on this platform is academic and in good faith. Nothing here is meant to comment on the merits of any pending case, to prejudice any proceeding, or to lower the authority of any court or judge.</p>
@@ -51,7 +51,7 @@ export default function LegalNoticePage() {
             </Section>
 
             <Section id="terms" title="Terms of use">
-              <p>By using janatakanoon.ai you agree to these terms. If you do not agree, please do not use the website.</p>
+              <p>By using JanataKanoon.ai you agree to these terms. If you do not agree, please do not use the website.</p>
               <ol>
                 <li><strong>Age.</strong> You must be 18 years or older to create an account or comment. We do not knowingly collect personal data of children.</li>
                 <li><strong>Your account.</strong> Keep your password secret. You are responsible for activity on your account. Tell us at once if you think someone else has used it.</li>
@@ -66,7 +66,7 @@ export default function LegalNoticePage() {
             </Section>
 
             <Section id="community" title="Podcast & comment rules">
-              <p>Podcast episodes are conversations for legal awareness and education. <strong>Views expressed are those of the speakers and guests</strong>, not of janatakanoon.ai, and are not legal advice. Episodes do not promote any advocate's practice.</p>
+              <p>Podcast episodes are conversations for legal awareness and education. <strong>Views expressed are those of the speakers and guests</strong>, not of JanataKanoon.ai, and are not legal advice. Episodes do not promote any advocate's practice.</p>
               <p>Anyone may comment with just a name. Comments appear at once and are moderated afterwards. Please:</p>
               <ul>
                 <li>be respectful — no abuse, threats or personal attacks on anyone, including judges, advocates, parties or officers;</li>
@@ -95,7 +95,7 @@ export default function LegalNoticePage() {
               <p>Under the Information Technology Rules, 2021 (rule 3(2)) and the Digital Personal Data Protection Act, 2023, complaints about content on this website, your personal data or these terms can be sent to:</p>
               <div className="rounded-xl border bg-card p-5" data-testid="card-grievance-officer">
                 <div className="font-medium">{g.name}</div>
-                <div className="text-sm text-muted-foreground">Grievance Officer, janatakanoon.ai · Bengaluru, Karnataka</div>
+                <div className="text-sm text-muted-foreground">Grievance Officer, JanataKanoon.ai · Bengaluru, Karnataka</div>
                 {g.email && <a href={`mailto:${g.email}`} className="text-sm text-primary underline mt-1 inline-block" data-testid="link-grievance-email">{g.email}</a>}
               </div>
               <ul>

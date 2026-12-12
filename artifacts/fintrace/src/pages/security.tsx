@@ -139,7 +139,7 @@ function MySecurity() {
 export default function SecurityPage() {
   // No blank "loading" state here: unmounting the header while /me refetches would loop for signed-out visitors.
   const { data: me } = useGetMe({ query: { retry: false } });
-  useSeo({ title: "Security — how we protect your data", description: "How janatakanoon.ai keeps case files, documents and accounts safe: encryption, hashed passwords, firm isolation, private files, audit trail and lockout." });
+  useSeo({ title: "Security — how we protect your data", description: "How JanataKanoon.ai keeps case files, documents and accounts safe: encryption, hashed passwords, firm isolation, private files, audit trail and lockout." });
   if (me?.onboarded) {
     return (
       <AppShell>
@@ -155,7 +155,7 @@ export default function SecurityPage() {
       <section className="max-w-6xl mx-auto px-6 pt-12 pb-8">
         <div className="text-[11px] font-semibold tracking-[0.18em] text-sidebar-primary uppercase">Security</div>
         <h1 className="text-4xl md:text-5xl font-medium mt-2">Your case files are protected</h1>
-        <p className="text-muted-foreground mt-3 max-w-2xl">Lawyers, CAs and their clients trust janatakanoon.ai with confidential matters. Here is, in plain words, what protects that data — every item below is switched on for every account today.</p>
+        <p className="text-muted-foreground mt-3 max-w-2xl">Lawyers, CAs and their clients trust JanataKanoon.ai with confidential matters. Here is, in plain words, what protects that data — every item below is switched on for every account today.</p>
       </section>
       <section className="max-w-6xl mx-auto px-6 pb-20">
         <Explainer />

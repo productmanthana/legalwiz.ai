@@ -64,7 +64,7 @@ function Wordmark({ small = false }: { small?: boolean }) {
     <span className="flex items-center gap-3">
       <NewsMark />
       <span className={cn("font-semibold tracking-tight", small ? "text-xl" : "text-xl sm:text-2xl")}>
-        janatakanoon <span className={cn("font-serif font-normal text-primary", small ? "text-2xl" : "text-2xl sm:text-3xl")}>News</span>
+        Janata Kanoon <span className={cn("font-serif font-normal text-primary", small ? "text-2xl" : "text-2xl sm:text-3xl")}>News</span>
       </span>
     </span>
   );
@@ -91,14 +91,14 @@ export function NewsLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 py-2 text-xs text-muted-foreground">
           <span>{today()}</span>
           <span className="hidden md:block">Indian law. Clearly reported.</span>
-          <Link href="/about" className="text-primary">janatakanoon.ai features <span aria-hidden="true">↗</span></Link>
+          <Link href="/about" className="text-primary">JanataKanoon.ai features <span aria-hidden="true">↗</span></Link>
         </div>
       </div>
       <header className="px-4 sm:px-5 md:px-12">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 py-5 md:py-6">
-          <Link href="/" aria-label="janatakanoon News home" data-testid="link-news-home"><Wordmark /></Link>
+          <Link href="/" aria-label="Janata Kanoon News home" data-testid="link-news-home"><Wordmark /></Link>
           <div className="flex items-center gap-1 sm:gap-2 md:gap-4">
-            <nav aria-label="janatakanoon" className="hidden items-center gap-1 xl:flex">
+            <nav aria-label="Janata Kanoon" className="hidden items-center gap-1 xl:flex">
               {SITE_LINKS.map((l) => (
                 <Button key={l.href} asChild variant="ghost" className="text-muted-foreground"><Link href={l.href} data-testid={`link-site-${l.label.toLowerCase()}`}>{l.label}</Link></Button>
               ))}
@@ -111,12 +111,12 @@ export function NewsLayout({ children }: { children: ReactNode }) {
             ) : (
               <>
                 <Button asChild variant="ghost" className="hidden sm:inline-flex"><Link href="/sign-in" data-testid="link-news-signin">Sign in</Link></Button>
-                <Button asChild><Link href="/sign-up" data-testid="link-news-signup"><span className="hidden min-[400px]:inline">Try janatakanoon free</span><span className="min-[400px]:hidden">Try free</span> <ArrowUpRight /></Link></Button>
+                <Button asChild><Link href="/sign-up" data-testid="link-news-signup"><span className="hidden min-[400px]:inline">Try Janata Kanoon free</span><span className="min-[400px]:hidden">Try free</span> <ArrowUpRight /></Link></Button>
               </>
             )}
           </div>
         </div>
-        <nav aria-label="janatakanoon" className="mx-auto -mt-2 mb-3 flex max-w-7xl gap-5 overflow-x-auto text-sm xl:hidden">
+        <nav aria-label="Janata Kanoon" className="mx-auto -mt-2 mb-3 flex max-w-7xl gap-5 overflow-x-auto text-sm xl:hidden">
           {SITE_LINKS.map((l) => <Link key={l.href} href={l.href} className="shrink-0 text-muted-foreground hover:text-primary">{l.label}</Link>)}
         </nav>
         <nav aria-label="News sections" className="mx-auto flex max-w-7xl gap-6 overflow-x-auto border-y py-4 text-sm font-medium lg:justify-center xl:gap-8">
@@ -144,7 +144,7 @@ export function NewsLayout({ children }: { children: ReactNode }) {
           <Separator className="my-7" />
           <p className="text-xs leading-relaxed text-muted-foreground">Reports are written from official judgments published on Indian Kanoon, using only what the judgment says. Each report links to the full judgment. For information only, not legal advice.</p>
           <div className="mt-3 flex flex-wrap justify-between gap-3 text-xs text-muted-foreground">
-            <span>© {new Date().getFullYear()} janatakanoon. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} Janata Kanoon. All rights reserved.</span>
             <span>Indian law. Clearly reported.</span>
           </div>
         </div>

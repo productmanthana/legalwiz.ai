@@ -1,4 +1,4 @@
-# Migrating Expo UI to janatakanoon News Design System
+# Migrating Expo UI to Janata Kanoon News Design System
 
 Read `artifacts/vakilgenius-news/docs/AGENTS.md` and
 `artifacts/vakilgenius-news/docs/consuming-expo.md` first. Use this guide

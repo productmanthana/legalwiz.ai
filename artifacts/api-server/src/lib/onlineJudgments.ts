@@ -61,7 +61,7 @@ const SIMPLE_STYLE =
 const RECENT = /\b(latest|recent|recently|new|this (?:week|month|year)|today|yesterday|last (?:week|few days|month))\b/i;
 
 const KANOON_STATUS: Record<string, string> = {
-  search_judgments: "Searching janatakanoon for judgments",
+  search_judgments: "Searching Janata Kanoon for judgments",
   read_judgment: "Reading the judgment",
 };
 
@@ -102,8 +102,8 @@ export async function judgmentChat(messages: ChatTurn[], judgment?: JudgmentCont
     const stream = await openai.responses.create({ ...params, stream: true });
     for await (const ev of stream) {
       if (ev.type === "response.output_text.delta") hooks.onText(ev.delta);
-      else if (ev.type === "response.web_search_call.searching") hooks.onStatus?.("Searching janatakanoon for current judgments");
-      else if (ev.type === "response.web_search_call.completed") hooks.onStatus?.("Reading the judgments found on janatakanoon");
+      else if (ev.type === "response.web_search_call.searching") hooks.onStatus?.("Searching Janata Kanoon for current judgments");
+      else if (ev.type === "response.web_search_call.completed") hooks.onStatus?.("Reading the judgments found on Janata Kanoon");
       else if (ev.type === "response.completed" || ev.type === "response.incomplete") final = ev.response;
       else if (ev.type === "response.failed") throw new Error(ev.response.error?.message ?? "The model failed");
     }
@@ -170,7 +170,7 @@ async function kanoonFirstChat(messages: ChatTurn[], parts: ChatParts, hooks?: C
       for await (const ev of stream) {
         if (ev.type === "response.output_text.delta") hooks.onText(ev.delta);
         else if (ev.type === "response.output_item.added" && ev.item.type === "function_call") hooks.onStatus?.(KANOON_STATUS[ev.item.name] ?? "Working");
-        else if (ev.type === "response.web_search_call.searching") hooks.onStatus?.("Searching janatakanoon for the latest orders");
+        else if (ev.type === "response.web_search_call.searching") hooks.onStatus?.("Searching Janata Kanoon for the latest orders");
         else if (ev.type === "response.completed" || ev.type === "response.incomplete") final = ev.response;
         else if (ev.type === "response.failed") throw new Error(ev.response.error?.message ?? "The model failed");
       }

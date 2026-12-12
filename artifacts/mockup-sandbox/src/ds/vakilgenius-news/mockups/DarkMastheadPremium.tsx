@@ -50,11 +50,11 @@ export function DarkMastheadPremium() {
     <header className="bg-sidebar text-sidebar-foreground">
       <div className="mx-auto max-w-7xl px-6 md:px-12">
         <div className="flex items-center justify-between gap-4 border-b border-sidebar-border py-3 text-xs">
-          <span>Saturday, 12 December 2026</span><span className="hidden sm:block">Independent reporting. Informed perspectives.</span><a href="https://janatakanoon.ai" className="flex items-center gap-1">From janatakanoon.ai <ArrowUpRight className="h-3 w-3" /></a>
+          <span>Saturday, 12 December 2026</span><span className="hidden sm:block">Independent reporting. Informed perspectives.</span><a href="https://JanataKanoon.ai" className="flex items-center gap-1">From JanataKanoon.ai <ArrowUpRight className="h-3 w-3" /></a>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-5 py-7">
-          <a href="#top" className="flex items-center gap-3" aria-label="janatakanoon News home"><Mark /><span className="text-3xl font-semibold tracking-tight text-primary-foreground">janatakanoon<span className="ml-2 font-serif font-normal italic">News</span></span></a>
-          <div className="flex items-center gap-3"><Button variant="ghost" size="icon" aria-label="Search news" onClick={() => setSearchOpen(true)}><Search /></Button><span className="h-5 border-l border-sidebar-border" /><Button variant="ghost" asChild><a href="https://janatakanoon.ai/login">Sign in</a></Button><Button variant="secondary" asChild><a href="https://janatakanoon.ai">Try janatakanoon free <ArrowUpRight /></a></Button></div>
+          <a href="#top" className="flex items-center gap-3" aria-label="Janata Kanoon News home"><Mark /><span className="text-3xl font-semibold tracking-tight text-primary-foreground">Janata Kanoon<span className="ml-2 font-serif font-normal italic">News</span></span></a>
+          <div className="flex items-center gap-3"><Button variant="ghost" size="icon" aria-label="Search news" onClick={() => setSearchOpen(true)}><Search /></Button><span className="h-5 border-l border-sidebar-border" /><Button variant="ghost" asChild><a href="https://JanataKanoon.ai/login">Sign in</a></Button><Button variant="secondary" asChild><a href="https://JanataKanoon.ai">Try Janata Kanoon free <ArrowUpRight /></a></Button></div>
         </div>
         <nav aria-label="News sections" className="flex items-center justify-between gap-6 overflow-x-auto border-t border-sidebar-border py-4 text-xs font-medium">{nav.map(item => <a key={item} href={`#${slug(item)}`} className="shrink-0 hover:underline underline-offset-8">{item}</a>)}</nav>
       </div>
@@ -74,7 +74,7 @@ export function DarkMastheadPremium() {
             </div>
             <figure className="self-stretch"><img src={photo("supreme-court")} alt="The Supreme Court of India building in New Delhi" className="h-72 w-full object-cover md:h-96" /><figcaption className="mt-3 text-right text-xs text-sidebar-foreground/70">The Supreme Court of India, New Delhi</figcaption></figure>
           </div>
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-sidebar-border pt-4 text-xs"><span className="flex items-center gap-2"><BookOpen className="h-4 w-4" />Read the news. Understand the law.</span><a className="flex items-center gap-2" href="https://janatakanoon.ai">Ask janatakanoon about this judgment <ArrowUpRight className="h-4 w-4" /></a></div>
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-sidebar-border pt-4 text-xs"><span className="flex items-center gap-2"><BookOpen className="h-4 w-4" />Read the news. Understand the law.</span><a className="flex items-center gap-2" href="https://JanataKanoon.ai">Ask Janata Kanoon about this judgment <ArrowUpRight className="h-4 w-4" /></a></div>
         </div>
       </section>
 
@@ -99,7 +99,7 @@ export function DarkMastheadPremium() {
           </section>
           <aside className="flex flex-col justify-between gap-6 bg-accent p-6 text-accent-foreground">
             <div><Sparkles className="mb-4 h-6 w-6" /><p className="text-xs font-semibold uppercase tracking-widest">Beyond the headline</p><h2 className="mt-3 font-serif text-3xl leading-tight">From a judgment<br />to your next argument.</h2><p className="mt-3 text-sm leading-relaxed">Research the law, understand the precedent and draft with confidence. All in one workspace.</p></div>
-            <div><Button asChild className="w-full"><a href="https://janatakanoon.ai">Try janatakanoon free <ArrowUpRight /></a></Button><p className="mt-3 text-center text-xs">Legal research. Thoughtfully assisted.</p></div>
+            <div><Button asChild className="w-full"><a href="https://JanataKanoon.ai">Try Janata Kanoon free <ArrowUpRight /></a></Button><p className="mt-3 text-center text-xs">Legal research. Thoughtfully assisted.</p></div>
           </aside>
         </div>
 
@@ -116,19 +116,19 @@ export function DarkMastheadPremium() {
         </div>
 
         <section id="podcasts" className="mt-12 flex flex-wrap items-center justify-between gap-6 border-y py-7">
-          <div className="flex items-center gap-5"><span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-primary"><Headphones className="h-6 w-6" /></span><div><p className="text-xs font-semibold uppercase tracking-widest text-primary">The janatakanoon Brief · Podcasts</p><h2 className="mt-2 font-serif text-2xl">The week in law. A clearer perspective.</h2><p className="mt-1 text-sm text-muted-foreground">Conversations on the judgments shaping India. New episodes coming soon.</p></div></div><Badge variant="secondary">Launching soon</Badge>
+          <div className="flex items-center gap-5"><span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-primary"><Headphones className="h-6 w-6" /></span><div><p className="text-xs font-semibold uppercase tracking-widest text-primary">The Janata Kanoon Brief · Podcasts</p><h2 className="mt-2 font-serif text-2xl">The week in law. A clearer perspective.</h2><p className="mt-1 text-sm text-muted-foreground">Conversations on the judgments shaping India. New episodes coming soon.</p></div></div><Badge variant="secondary">Launching soon</Badge>
         </section>
         <div className="mt-8 flex items-start gap-3 text-xs leading-relaxed text-muted-foreground"><Scale className="h-4 w-4 shrink-0" /><p>Reports are written from official judgments; for information only, not legal advice. Always refer to the full judgment before relying on a legal proposition.</p></div>
       </div>
     </main>
 
     <footer className="border-t bg-muted">
-      <div className="mx-auto max-w-7xl px-6 py-9 md:px-12"><div className="flex flex-wrap items-start justify-between gap-6"><div><a href="#top" className="font-semibold tracking-tight text-primary">janatakanoon <span className="font-serif font-normal italic">News</span></a><p className="mt-2 text-xs text-muted-foreground">The law, made more accessible.</p></div><div className="flex flex-wrap gap-6 text-xs text-muted-foreground"><a href="#top-stories">Latest news</a><a href="#supreme-court">Supreme Court</a><a href="#high-courts">High Courts</a><a href="https://janatakanoon.ai">About janatakanoon <ArrowUpRight className="inline h-3 w-3" /></a></div></div><Separator className="my-6" /><div className="flex flex-wrap justify-between gap-3 text-xs text-muted-foreground"><span>© 2026 janatakanoon. All rights reserved.</span><span>Built for the Indian legal community.</span></div></div>
+      <div className="mx-auto max-w-7xl px-6 py-9 md:px-12"><div className="flex flex-wrap items-start justify-between gap-6"><div><a href="#top" className="font-semibold tracking-tight text-primary">Janata Kanoon <span className="font-serif font-normal italic">News</span></a><p className="mt-2 text-xs text-muted-foreground">The law, made more accessible.</p></div><div className="flex flex-wrap gap-6 text-xs text-muted-foreground"><a href="#top-stories">Latest news</a><a href="#supreme-court">Supreme Court</a><a href="#high-courts">High Courts</a><a href="https://JanataKanoon.ai">About Janata Kanoon <ArrowUpRight className="inline h-3 w-3" /></a></div></div><Separator className="my-6" /><div className="flex flex-wrap justify-between gap-3 text-xs text-muted-foreground"><span>© 2026 Janata Kanoon. All rights reserved.</span><span>Built for the Indian legal community.</span></div></div>
     </footer>
 
     <Dialog open={selected !== null} onOpenChange={open => { if (!open) setSelected(null); }}>
       <DialogContent className="max-h-dvh max-w-2xl overflow-y-auto">
-        {selected && <><DialogHeader><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary">{selected.court} / {selected.topic}</p><DialogTitle className="font-serif text-3xl leading-tight">{selected.title}</DialogTitle><DialogDescription>12 December 2026 · Legal developments</DialogDescription></DialogHeader><img src={photo(selected.image)} alt={selected.court} className="h-52 w-full object-cover" /><div className="flex flex-wrap items-center gap-3"><Badge variant="secondary">{selected.outcome}</Badge><span className="font-mono text-xs">{selected.act}</span></div><p className="font-serif text-xl leading-relaxed">{selected.summary}</p><p className="text-sm leading-relaxed text-muted-foreground">The legal principle must be read in the context of the facts and the applicable statutory framework. This editorial overview is for information only and is not legal advice.</p><Separator /><Button asChild><a href="https://janatakanoon.ai">Ask janatakanoon about this judgment <ArrowUpRight /></a></Button><Button variant="outline" asChild><a href="https://janatakanoon.ai">Draft a related petition <ArrowRight /></a></Button></>}
+        {selected && <><DialogHeader><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary">{selected.court} / {selected.topic}</p><DialogTitle className="font-serif text-3xl leading-tight">{selected.title}</DialogTitle><DialogDescription>12 December 2026 · Legal developments</DialogDescription></DialogHeader><img src={photo(selected.image)} alt={selected.court} className="h-52 w-full object-cover" /><div className="flex flex-wrap items-center gap-3"><Badge variant="secondary">{selected.outcome}</Badge><span className="font-mono text-xs">{selected.act}</span></div><p className="font-serif text-xl leading-relaxed">{selected.summary}</p><p className="text-sm leading-relaxed text-muted-foreground">The legal principle must be read in the context of the facts and the applicable statutory framework. This editorial overview is for information only and is not legal advice.</p><Separator /><Button asChild><a href="https://JanataKanoon.ai">Ask Janata Kanoon about this judgment <ArrowUpRight /></a></Button><Button variant="outline" asChild><a href="https://JanataKanoon.ai">Draft a related petition <ArrowRight /></a></Button></>}
       </DialogContent>
     </Dialog>
     <Dialog open={searchOpen} onOpenChange={setSearchOpen}>

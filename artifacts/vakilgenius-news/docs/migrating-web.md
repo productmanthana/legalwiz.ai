@@ -1,4 +1,4 @@
-# Migrating web UI to janatakanoon News Design System
+# Migrating web UI to Janata Kanoon News Design System
 
 Read `artifacts/vakilgenius-news/docs/AGENTS.md` and
 `artifacts/vakilgenius-news/docs/consuming-web.md` first. Use this guide

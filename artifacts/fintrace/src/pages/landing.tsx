@@ -59,7 +59,7 @@ function PodcastTeaser() {
       <div className="podcast-breathe rounded-2xl bg-sidebar text-sidebar-foreground p-6 md:p-8 grid grid-cols-1 md:grid-cols-[1.1fr_1fr] gap-6 md:gap-8 items-center">
         <Link href={`/podcasts/${lead!.slug}`} className="block group" data-testid="link-teaser-lead"><Cover e={lead!} className="ring-1 ring-white/10 group-hover:ring-[hsl(var(--teal))] transition" /></Link>
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-sidebar-primary"><Mic className="h-3.5 w-3.5" />janatakanoon podcast · latest episode</div>
+          <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-sidebar-primary"><Mic className="h-3.5 w-3.5" />Janata Kanoon podcast · latest episode</div>
           <Link href={`/podcasts/${lead!.slug}`} className="block font-display text-2xl md:text-3xl text-white mt-2 hover:underline">{lead!.title}</Link>
           {lead!.question && <p className="mt-3 text-sm text-sidebar-foreground/80"><span className="font-semibold text-sidebar-primary">Question of the episode: </span>{lead!.question}</p>}
           <Counts e={lead!} className="mt-3 !text-sidebar-foreground/70" />
@@ -98,7 +98,7 @@ export default function Landing() {
             Every court.<br />Every case.<br /><span className="italic text-[hsl(var(--teal))]">One intelligence.</span>
           </h1>
           <p className="mt-6 text-[17px] text-muted-foreground max-w-xl leading-relaxed">
-            janatakanoon.ai connects billions of case records across the Supreme Court, 25 High Courts, district and taluka
+            JanataKanoon.ai connects billions of case records across the Supreme Court, 25 High Courts, district and taluka
             courts, tribunals and investigation agencies — with AI agents that research, draft, verify and track, so no
             matter is ever handled blind.
           </p>

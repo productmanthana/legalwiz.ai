@@ -5,7 +5,7 @@ import { currentUser, intParam, isSuperAdmin } from "../lib/access";
 import { audit } from "../lib/audit";
 import { courtByKey, NEWS_HIGH_COURTS, NEWS_TOPICS, runNewsDesk, SUPREME_COURT } from "../lib/newsDesk";
 
-/** Public: janatakanoon News, readable without signing in. */
+/** Public: Janata Kanoon News, readable without signing in. */
 export const newsPublicRouter: IRouter = Router();
 /** Super admin only: hide / pin stories and run the news desk. */
 export const newsAdminRouter: IRouter = Router();
@@ -166,10 +166,10 @@ newsPublicRouter.get("/share/news/:slug", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "public, max-age=300");
   res.setHeader("Content-Security-Policy", "default-src 'none'; img-src * data:; script-src 'unsafe-inline'");
   res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8">
-<title>${esc(s.headline)} · janatakanoon News</title>
+<title>${esc(s.headline)} · Janata Kanoon News</title>
 <meta name="description" content="${esc(s.standfirst)}">
 <link rel="canonical" href="${esc(url)}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="janatakanoon News">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Janata Kanoon News">
 <meta property="og:title" content="${esc(s.headline)}"><meta property="og:description" content="${esc(s.standfirst)}">
 <meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(url)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(s.headline)}">
@@ -194,7 +194,7 @@ export async function newsSitemapEntries(base: string): Promise<{ loc: string; l
 
 function requireSuperAdmin(req: Request, res: Response): boolean {
   if (!isSuperAdmin(currentUser(req))) {
-    res.status(403).json({ error: "Only a super admin can manage janatakanoon News" });
+    res.status(403).json({ error: "Only a super admin can manage Janata Kanoon News" });
     return false;
   }
   return true;

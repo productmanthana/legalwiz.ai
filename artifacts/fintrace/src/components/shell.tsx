@@ -15,7 +15,7 @@ export function Logo({ light }: { light?: boolean }) {
         <circle cx="32.5" cy="31.5" r="5.8" stroke="#2bb3a3" strokeWidth="3.4" />
         <path d="M36.8 35.8l4.2 4.2" stroke="#2bb3a3" strokeWidth="3.4" strokeLinecap="round" />
       </svg>
-      <span className={cn("font-sans font-bold tracking-[0.14em] text-[12.5px]", light ? "text-white" : "text-primary")}>janatakanoon.ai</span>
+      <span className={cn("font-sans font-bold tracking-[0.14em] text-[12.5px]", light ? "text-white" : "text-primary")}>JanataKanoon.ai</span>
     </div>
   );
 }
@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         })}
       </nav>
       <div className="px-5 py-3 text-[10.5px] leading-relaxed text-sidebar-foreground/50 border-t border-sidebar-border">
-        janatakanoon.ai organises records and gives legal information, not legal advice. It does not decide guilt, innocence or legal validity. <a href={`${import.meta.env.BASE_URL}terms`} className="underline hover:text-sidebar-foreground">Disclaimer &amp; terms</a> · <Link href="/declaration" className="underline hover:text-sidebar-foreground" data-testid="link-my-declaration">My declaration</Link>
+        JanataKanoon.ai organises records and gives legal information, not legal advice. It does not decide guilt, innocence or legal validity. <a href={`${import.meta.env.BASE_URL}terms`} className="underline hover:text-sidebar-foreground">Disclaimer &amp; terms</a> · <Link href="/declaration" className="underline hover:text-sidebar-foreground" data-testid="link-my-declaration">My declaration</Link>
       </div>
       <div className="p-3 border-t border-sidebar-border flex items-center gap-2.5">
         <div className="h-8 w-8 rounded-full bg-sidebar-primary/20 text-sidebar-primary grid grid-cols-1 place-items-center text-xs font-bold">{initials(me?.displayName)}</div>

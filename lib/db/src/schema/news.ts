@@ -3,7 +3,7 @@ import { boolean, customType, date, index, integer, jsonb, pgTable, serial, text
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 /**
- * janatakanoon News: public reports written by AI from real Indian Kanoon judgments (facts only).
+ * Janata Kanoon News: public reports written by AI from real Indian Kanoon judgments (facts only).
  * One story per judgment (`tid`). Super admins can hide a story or pin it to the top.
  */
 export const newsStoriesTable = pgTable("news_stories", {

@@ -466,15 +466,15 @@ podcastsPublicRouter.get("/share/podcast/:slug", async (req, res): Promise<void>
   }
   const url = `${base}/podcasts/${e.slug}`;
   const image = e.coverPath ? `${base}/api/podcasts/${e.id}/cover` : e.youtubeId ? `https://i.ytimg.com/vi/${e.youtubeId}/hqdefault.jpg` : `${base}/hero-ledger.jpg`;
-  const desc = (e.question ? `${e.question} — ` : "") + (e.description ?? "A janatakanoon.ai podcast episode on Indian law.");
+  const desc = (e.question ? `${e.question} — ` : "") + (e.description ?? "A JanataKanoon.ai podcast episode on Indian law.");
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=300");
   res.setHeader("Content-Security-Policy", "default-src 'none'; img-src * data:; script-src 'unsafe-inline'");
   res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8">
-<title>${esc(e.title)} · janatakanoon.ai Podcast</title>
+<title>${esc(e.title)} · JanataKanoon.ai Podcast</title>
 <meta name="description" content="${esc(desc.slice(0, 200))}">
 <link rel="canonical" href="${esc(url)}">
-<meta property="og:type" content="video.episode"><meta property="og:site_name" content="janatakanoon.ai">
+<meta property="og:type" content="video.episode"><meta property="og:site_name" content="JanataKanoon.ai">
 <meta property="og:title" content="${esc(e.title)}"><meta property="og:description" content="${esc(desc.slice(0, 200))}">
 <meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(url)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(e.title)}">

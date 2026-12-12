@@ -43,7 +43,7 @@ function Wordmark() {
     <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
       <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M6 7h14M6 12h8M6 17h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/><circle cx="17" cy="16" r="3.4" stroke="currentColor" strokeWidth="1.6"/><path d="m19.5 18.5 2.5 2.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
     </span>
-    <span className="text-xl font-semibold tracking-tight">janatakanoon <span className="ml-1 font-serif text-2xl font-normal">News</span></span>
+    <span className="text-xl font-semibold tracking-tight">Janata Kanoon <span className="ml-1 font-serif text-2xl font-normal">News</span></span>
   </span>;
 }
 
@@ -80,12 +80,12 @@ export function CalmReader() {
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
     <header className="border-b">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6">
-        <a href="#calm-top-stories" aria-label="janatakanoon News home"><Wordmark /></a>
+        <a href="#calm-top-stories" aria-label="Janata Kanoon News home"><Wordmark /></a>
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" aria-label="Search legal news" onClick={() => setSearchOpen(!searchOpen)}>{searchOpen ? <X /> : <Search />}</Button>
           <span className="hidden h-5 border-l md:block" />
-          <Button variant="ghost" asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">Sign in</a></Button>
-          <Button asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">Try janatakanoon free <ArrowUpRight /></a></Button>
+          <Button variant="ghost" asChild><a href="https://JanataKanoon.ai" target="_blank" rel="noreferrer">Sign in</a></Button>
+          <Button asChild><a href="https://JanataKanoon.ai" target="_blank" rel="noreferrer">Try Janata Kanoon free <ArrowUpRight /></a></Button>
         </div>
       </div>
       <nav aria-label="News sections" className="mx-auto flex max-w-6xl gap-6 overflow-x-auto px-6 pb-4 text-sm">
@@ -111,7 +111,7 @@ export function CalmReader() {
         <StoryRow story={topStories[0]} lead onRead={setSelectedStory} />
         <div className="mb-8 flex flex-col items-start justify-between gap-3 border-l-2 border-primary bg-accent px-5 py-4 md:flex-row md:items-center">
           <div className="flex items-center gap-3"><BookOpen className="h-4 w-4 shrink-0 text-primary" /><p className="text-sm text-primary">Go from reading to understanding.</p></div>
-          <Button variant="link" size="sm" asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">Ask janatakanoon about this judgment <ArrowUpRight /></a></Button>
+          <Button variant="link" size="sm" asChild><a href="https://JanataKanoon.ai" target="_blank" rel="noreferrer">Ask Janata Kanoon about this judgment <ArrowUpRight /></a></Button>
         </div>
         <div className="mb-1 flex items-center justify-between"><h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Also in the news</h2><span className="text-xs text-muted-foreground">Selected by our editors</span></div>
         {topStories.slice(1).map(s => <StoryRow key={s.title} story={s} onRead={setSelectedStory} />)}
@@ -131,8 +131,8 @@ export function CalmReader() {
       </section>
 
       <div className="my-8 flex flex-col items-start justify-between gap-4 rounded-md bg-accent p-6 md:flex-row md:items-center">
-        <div><p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">Put the law to work</p><h2 className="font-serif text-2xl">Read the judgment. Take the next step.</h2><p className="mt-2 text-sm text-muted-foreground">Research authorities and start drafting with janatakanoon.</p></div>
-        <Button variant="outline" asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">Draft a related petition <ArrowUpRight /></a></Button>
+        <div><p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">Put the law to work</p><h2 className="font-serif text-2xl">Read the judgment. Take the next step.</h2><p className="mt-2 text-sm text-muted-foreground">Research authorities and start drafting with Janata Kanoon.</p></div>
+        <Button variant="outline" asChild><a href="https://JanataKanoon.ai" target="_blank" rel="noreferrer">Draft a related petition <ArrowUpRight /></a></Button>
       </div>
 
       {topics.map(({ name, story }) => <section key={name} id={anchor(name)} className="scroll-mt-8 pt-10">
@@ -150,7 +150,7 @@ export function CalmReader() {
     <footer className="border-t bg-muted">
       <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-6 py-10 md:flex-row md:items-center">
         <div><Wordmark /><p className="mt-3 text-xs text-muted-foreground">Independent reading. Informed practice.</p></div>
-        <div className="text-xs text-muted-foreground"><div className="mb-4 flex flex-wrap gap-5"><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">About janatakanoon</a><a href="mailto:news@janatakanoon.ai">Contact the newsroom</a><a href="mailto:news@janatakanoon.ai?subject=Correction%20request">Corrections</a></div><p>© 2025 janatakanoon. All rights reserved. Made for the Indian legal community.</p></div>
+        <div className="text-xs text-muted-foreground"><div className="mb-4 flex flex-wrap gap-5"><a href="https://JanataKanoon.ai" target="_blank" rel="noreferrer">About Janata Kanoon</a><a href="mailto:news@JanataKanoon.ai">Contact the newsroom</a><a href="mailto:news@JanataKanoon.ai?subject=Correction%20request">Corrections</a></div><p>© 2025 Janata Kanoon. All rights reserved. Made for the Indian legal community.</p></div>
       </div>
     </footer>
 
@@ -162,7 +162,7 @@ export function CalmReader() {
           {selectedStory.outcome && <div><Badge variant="secondary">{selectedStory.outcome}</Badge></div>}
           <Separator /><h3 className="font-serif text-2xl">The principle</h3><p className="font-serif text-lg leading-relaxed">The decision underlines the importance of a reasoned judicial assessment of the facts and the applicable statutory safeguards. Relief in a particular matter depends on its own record; the ruling should not be read as dispensing with the requirements of the law.</p>
           <p className="text-xs leading-relaxed text-muted-foreground">For information only, not legal advice. Consult the official judgment before relying on a legal proposition.</p>
-          <Button asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">Ask janatakanoon about this judgment <ArrowUpRight /></a></Button></>}
+          <Button asChild><a href="https://JanataKanoon.ai" target="_blank" rel="noreferrer">Ask Janata Kanoon about this judgment <ArrowUpRight /></a></Button></>}
       </DialogContent>
     </Dialog>
   </div>;

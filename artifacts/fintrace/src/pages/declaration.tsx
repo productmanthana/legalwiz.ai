@@ -66,7 +66,7 @@ export default function DeclarationPage() {
           <>
             {/* The A4 sheet */}
             <article className="mt-6 mx-auto bg-white text-neutral-900 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.35)] ring-1 ring-black/5 px-6 sm:px-14 py-10 font-serif" data-testid="sheet-declaration">
-              <div className="font-sans text-[10px] font-bold tracking-[0.2em] text-[hsl(var(--teal))]">JANATAKANOON.AI</div>
+              <div className="font-sans text-[10px] font-bold tracking-[0.2em] text-[hsl(var(--teal))]">JanataKanoon.ai</div>
               <h2 className="text-center text-2xl font-bold mt-1">{data.body.title}</h2>
               <p className="mt-5 text-[15px] leading-relaxed text-justify">{intro}</p>
               <ol className="mt-3 space-y-2.5 text-[14.5px] leading-relaxed text-justify">

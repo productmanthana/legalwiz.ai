@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const DEFAULT_TITLE = "janatakanoon.ai — India's Legal Intelligence Grid";
+const DEFAULT_TITLE = "JanataKanoon.ai — India's Legal Intelligence Grid";
 
 function setMeta(attr: "name" | "property", key: string, value: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -17,7 +17,7 @@ export function useSeo({ title, description, image, jsonLd }: { title?: string; 
   useEffect(() => {
     if (!title) return;
     const prev = document.title;
-    document.title = `${title} · janatakanoon.ai`;
+    document.title = `${title} · JanataKanoon.ai`;
     if (description) {
       setMeta("name", "description", description);
       setMeta("property", "og:description", description);

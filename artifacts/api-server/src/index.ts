@@ -50,7 +50,7 @@ app.listen(port, (err) => {
   setTimeout(runWatches, 60_000).unref();
   setInterval(runWatches, 60 * 60 * 1000).unref();
 
-  // janatakanoon News: in the live app the desk writes new stories every 6 hours (capped per day).
+  // Janata Kanoon News: in the live app the desk writes new stories every 6 hours (capped per day).
   // In development it runs only when a super admin presses "Write new stories now".
   if (process.env.NODE_ENV === "production") {
     const runNews = () => runNewsDesk().catch((e) => logger.error({ err: e }, "News desk run failed"));
