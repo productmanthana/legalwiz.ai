@@ -248,12 +248,12 @@ export function LogoPage() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="flex items-center gap-3 rounded-lg border bg-background p-8">
-        <img src={logoUrl} alt="vakilgenius" className="h-12 w-12" />
-        <span className="font-serif text-2xl font-semibold">vakilgenius <span className="text-primary">News</span></span>
+        <img src={logoUrl} alt="janatakanoon" className="h-12 w-12" />
+        <span className="font-serif text-2xl font-semibold">janatakanoon <span className="text-primary">News</span></span>
       </div>
       <div className="flex items-center gap-3 rounded-lg bg-sidebar p-8 text-sidebar-foreground">
-        <img src={logoUrl} alt="vakilgenius" className="h-12 w-12" />
-        <span className="font-serif text-2xl font-semibold">vakilgenius <span className="text-sidebar-primary">News</span></span>
+        <img src={logoUrl} alt="janatakanoon" className="h-12 w-12" />
+        <span className="font-serif text-2xl font-semibold">janatakanoon <span className="text-sidebar-primary">News</span></span>
       </div>
     </div>
   );

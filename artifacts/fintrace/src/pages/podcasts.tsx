@@ -66,13 +66,13 @@ export function PodcastsPage() {
   const [first, ...rest] = shown;
   useSeo({
     title: "Podcasts — Indian law, explained",
-    description: "Conversations on Indian law, courts, Lokayukta and tax matters from the vakilgenius.ai team. Watch, like, comment and share.",
+    description: "Conversations on Indian law, courts, Lokayukta and tax matters from the janatakanoon.ai team. Watch, like, comment and share.",
   });
 
   return (
     <PublicPage>
       <section className="max-w-6xl mx-auto px-6 pt-12 pb-6">
-        <div className="text-[11px] font-semibold tracking-[0.18em] text-sidebar-primary uppercase">vakilgenius.ai podcast</div>
+        <div className="text-[11px] font-semibold tracking-[0.18em] text-sidebar-primary uppercase">janatakanoon.ai podcast</div>
         <h1 className="text-4xl md:text-5xl font-medium mt-2">Indian law, explained in plain words</h1>
         <p className="text-muted-foreground mt-3 max-w-2xl">Judgments, procedure and practice — discussed by lawyers for lawyers, students and anyone facing a legal problem. Every episode has a question for you to answer in the comments.</p>
         {cats.length > 1 && (
@@ -324,7 +324,7 @@ export function PodcastEpisodePage() {
                     <p className="text-sm mt-0.5 whitespace-pre-line break-words">{c.body}</p>
                     {c.reply && (
                       <div className="mt-2 rounded-lg bg-muted/70 px-3 py-2 text-sm">
-                        <span className="text-[11px] font-semibold text-primary">vakilgenius.ai replied</span>
+                        <span className="text-[11px] font-semibold text-primary">janatakanoon.ai replied</span>
                         <p className="whitespace-pre-line mt-0.5">{c.reply}</p>
                       </div>
                     )}

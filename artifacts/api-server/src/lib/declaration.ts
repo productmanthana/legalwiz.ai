@@ -28,9 +28,9 @@ export function declarationBody(p: { name: string; role: string | null; firm: st
   const who = `${p.name}, ${roleLabel(p.role)}${p.firm ? `, of ${p.firm}` : ""}`;
   return {
     title: "User Declaration and Undertaking",
-    intro: `I, ${who}, a user of vakilgenius.ai, solemnly declare and undertake as follows:`,
+    intro: `I, ${who}, a user of janatakanoon.ai, solemnly declare and undertake as follows:`,
     points: [
-      { head: "Information only", text: "I understand that vakilgenius.ai is a technology platform for legal research, record-keeping and case organisation. Its content, AI answers, judgment summaries, drafts and podcasts are general information. They are not legal advice and do not create an advocate–client relationship." },
+      { head: "Information only", text: "I understand that janatakanoon.ai is a technology platform for legal research, record-keeping and case organisation. Its content, AI answers, judgment summaries, drafts and podcasts are general information. They are not legal advice and do not create an advocate–client relationship." },
       { head: "No solicitation", text: "I have come to this platform of my own accord. No one has solicited me, and I understand that nothing on it is an advertisement for any advocate or firm under Rule 36 of the Bar Council of India Rules." },
       { head: "AI is a suggestion", text: "I will treat every AI output as a suggestion. I will verify judgments, citations and figures against the official source before relying on them in any proceeding. The platform does not decide guilt, innocence or legal validity." },
       { head: "Lawful data", text: "I am authorised to upload every document and record I add. I obtained them lawfully, and I have the consent of the persons named in them where the Digital Personal Data Protection Act, 2023 requires it." },
@@ -58,14 +58,14 @@ function istStamp(d: Date): string {
 export function renderDeclarationPdf(body: DeclarationBody, signed: Pick<UserDeclaration, "id" | "signedName" | "email" | "acceptedAt" | "ipAddress" | "version" | "bodySha256"> | null): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const M = 50;
-    const doc = new PDFDocument({ size: "A4", margins: { top: 44, bottom: 30, left: M, right: M }, info: { Title: body.title, Author: "vakilgenius.ai", Subject: signed ? `Signed by ${signed.signedName}` : "Unsigned preview" } });
+    const doc = new PDFDocument({ size: "A4", margins: { top: 44, bottom: 30, left: M, right: M }, info: { Title: body.title, Author: "janatakanoon.ai", Subject: signed ? `Signed by ${signed.signedName}` : "Unsigned preview" } });
     const chunks: Buffer[] = [];
     doc.on("data", (c: Buffer) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
     const W = doc.page.width - M * 2;
 
-    doc.font("Helvetica-Bold").fontSize(9).fillColor("#1f8a7a").text("VAKILGENIUS.AI", M, 44, { characterSpacing: 1.5 });
+    doc.font("Helvetica-Bold").fontSize(9).fillColor("#1f8a7a").text("JANATAKANOON.AI", M, 44, { characterSpacing: 1.5 });
     doc.font("Times-Bold").fontSize(17).fillColor("#111").text(t(body.title), M, 58, { width: W, align: "center" });
     doc.moveDown(0.5);
     doc.font("Times-Roman").fontSize(11.2).text(t(body.intro), { width: W, align: "justify" });
@@ -96,7 +96,7 @@ export function renderDeclarationPdf(body: DeclarationBody, signed: Pick<UserDec
       doc.font("Helvetica-Bold").fontSize(11).fillColor("#b45309").text("UNSIGNED PREVIEW", M + 12, y + 14);
       doc.font("Helvetica").fontSize(9).fillColor("#444").text("Tick the box, type your full name and press Submit in the app to sign this declaration.", M + 12, y + 34, { width: W - 24 });
     }
-    doc.font("Helvetica").fontSize(7).fillColor("#888").text("Electronically signed on vakilgenius.ai. Signed copies are kept on record and are available to the user and the platform administrators.", M, y + 136, { width: W, align: "center", lineBreak: false });
+    doc.font("Helvetica").fontSize(7).fillColor("#888").text("Electronically signed on janatakanoon.ai. Signed copies are kept on record and are available to the user and the platform administrators.", M, y + 136, { width: W, align: "center", lineBreak: false });
     doc.end();
   });
 }

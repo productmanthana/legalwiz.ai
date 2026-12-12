@@ -16,7 +16,7 @@ export function PublicHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="sticky top-0 z-30 bg-background/85 backdrop-blur border-b">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
-        <Link href="/" aria-label="vakilgenius.ai home"><Logo /></Link>
+        <Link href="/" aria-label="janatakanoon.ai home"><Logo /></Link>
         <div className="flex items-center gap-1 text-[13px] sm:text-sm whitespace-nowrap">
           {children}
           <Link href="/" className="hidden sm:inline px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground" data-testid="link-nav-news">News</Link>
@@ -56,7 +56,7 @@ export function PublicFooter() {
       <div className="max-w-6xl mx-auto px-6 py-6 flex flex-col md:flex-row gap-3 justify-between text-xs text-muted-foreground">
         <Logo />
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link href="/" className="hover:text-foreground">vakilgenius News</Link>
+          <Link href="/" className="hover:text-foreground">janatakanoon News</Link>
           <Link href="/about" className="hover:text-foreground">Features</Link>
           <Link href="/podcasts" className="hover:text-foreground">Podcasts</Link>
           <Link href="/security" className="hover:text-foreground" data-testid="link-footer-security">How we protect your data</Link>

@@ -1,12 +1,12 @@
-# vakilgenius.ai — Podcast Script
+# janatakanoon.ai — Podcast Script
 ## "A Day in Chambers, With a Little Help"
 
 **Format:** Two advocates in conversation, about 12–14 minutes
 **Speakers:**
 - **ADV. MEERA** — practising advocate, 15 years, civil and criminal side, sceptical of new technology
-- **ADV. ARJUN** — younger advocate, runs a small chambers, has been using vakilgenius.ai daily
+- **ADV. ARJUN** — younger advocate, runs a small chambers, has been using janatakanoon.ai daily
 
-**Note for the hosts:** Speak naturally, in Indian English. vakilgenius.ai organises records and gives legal information; it does not give legal advice or decide any case. Every authority must be read and verified before it is cited.
+**Note for the hosts:** Speak naturally, in Indian English. janatakanoon.ai organises records and gives legal information; it does not give legal advice or decide any case. Every authority must be read and verified before it is cited.
 
 ---
 
@@ -14,7 +14,7 @@
 
 **MEERA:** Welcome, everyone. I'm Meera, and with me is Arjun. Arjun, I'll be honest — when you told me you were preparing hearings with an AI tool, my first thought was, "Who is going to stand before the judge, you or the machine?"
 
-**ARJUN:** *(laughs)* Fair question. And the answer is always me. vakilgenius.ai doesn't argue my case. What it does is take away the hours I used to spend searching, sorting papers and writing the same updates again and again — so that I walk into court better prepared.
+**ARJUN:** *(laughs)* Fair question. And the answer is always me. janatakanoon.ai doesn't argue my case. What it does is take away the hours I used to spend searching, sorting papers and writing the same updates again and again — so that I walk into court better prepared.
 
 **MEERA:** All right. Convince me. Start with a normal day.
 
@@ -22,7 +22,7 @@
 
 ### 2. Research that you can actually trust
 
-**ARJUN:** A normal day starts with research. I type my question in plain English — say, "When can anticipatory bail be refused in a cheating case?" — and it searches vakilgenius across the Supreme Court, High Courts and tribunals.
+**ARJUN:** A normal day starts with research. I type my question in plain English — say, "When can anticipatory bail be refused in a cheating case?" — and it searches janatakanoon across the Supreme Court, High Courts and tribunals.
 
 **MEERA:** Every tool says that. My worry is fake judgments. We've all heard stories of lawyers citing cases that don't exist.
 
@@ -114,7 +114,7 @@
 
 **MEERA:** I've heard of tools that claim to predict how a judge will decide.
 
-**ARJUN:** vakilgenius doesn't do that. Bench analytics simply shows the judgments a judge has written — you can add a subject like "bail" — with a count by year and by court, and the list to read. It's research about what's published, nothing more. It even says clearly: don't use these counts to predict the outcome of a case.
+**ARJUN:** janatakanoon doesn't do that. Bench analytics simply shows the judgments a judge has written — you can add a subject like "bail" — with a count by year and by court, and the list to read. It's research about what's published, nothing more. It even says clearly: don't use these counts to predict the outcome of a case.
 
 **MEERA:** Good. That's the respectful way to do it.
 
@@ -144,7 +144,7 @@
 
 **MEERA:** You also do Lokayukta matters, don't you?
 
-**ARJUN:** Yes, and this is where vakilgenius started. For disproportionate assets cases and Income Tax scrutiny, it reads bank statements — even scanned ones — and checks every row against the printed running balance. If a row doesn't tie, it tells you exactly which page and which amount. It never invents a missing entry.
+**ARJUN:** Yes, and this is where janatakanoon started. For disproportionate assets cases and Income Tax scrutiny, it reads bank statements — even scanned ones — and checks every row against the printed running balance. If a row doesn't tie, it tells you exactly which page and which amount. It never invents a missing entry.
 
 **MEERA:** That's important. One wrong figure in a DA calculation and your whole defence is in trouble.
 
@@ -176,7 +176,7 @@
 
 **ARJUN:** *(laughs)* That's the right way to use any tool.
 
-**MEERA:** To our listeners — the question for today: what is the one task in your practice that takes the most time and the least thinking? Tell us in the comments on vakilgenius.ai. Thank you for listening.
+**MEERA:** To our listeners — the question for today: what is the one task in your practice that takes the most time and the least thinking? Tell us in the comments on janatakanoon.ai. Thank you for listening.
 
 **ARJUN:** Thank you.
 

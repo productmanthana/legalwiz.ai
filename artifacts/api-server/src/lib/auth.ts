@@ -77,6 +77,6 @@ export async function sessionUser(req: Request): Promise<User | null> {
 export function blockedReason(user: User, firmStatus: string | null | undefined): string | null {
   if (user.isSuperAdmin) return null;
   if (!user.isActive) return "This account has been switched off. Please contact your firm's administrator.";
-  if (firmStatus === "suspended") return "Your firm's access is suspended. Please contact the vakilgenius.ai administrator.";
+  if (firmStatus === "suspended") return "Your firm's access is suspended. Please contact the janatakanoon.ai administrator.";
   return null;
 }

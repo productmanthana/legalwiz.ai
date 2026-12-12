@@ -1,4 +1,4 @@
-# vakilgenius News Design System design system
+# janatakanoon News Design System design system
 
 This package defines the visual language for the project. Use it whenever you
 build or restyle UI so every surface looks like the same product. It is a real
@@ -12,7 +12,7 @@ on it and import its theme and components directly.
   (`sidebar` roles); pale blue (`accent`) for highlighted surfaces. Headlines and
   story text use the serif (Newsreader); UI and metadata use the sans (Public
   Sans); citations and case numbers use the mono (JetBrains Mono).
-- `docs/references/logos/logo.svg` — the real vakilgenius mark (static SVG, no
+- `docs/references/logos/logo.svg` — the real janatakanoon mark (static SVG, no
   scripts), copied from the main app; the preview serves it from `public/logo.svg`.
 - `tokens.json` — the single source of truth (DTCG format): colors (full light
   and dark sets), typography, spacing, and radius.

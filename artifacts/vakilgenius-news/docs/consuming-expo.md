@@ -1,4 +1,4 @@
-# Consuming vakilgenius News Design System in Expo apps
+# Consuming janatakanoon News Design System in Expo apps
 
 Read `artifacts/vakilgenius-news/docs/AGENTS.md` first. React Native does
 not consume the web CSS or DOM components. It imports portable tokens, native

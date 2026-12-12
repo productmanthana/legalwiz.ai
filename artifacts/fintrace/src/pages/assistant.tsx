@@ -381,7 +381,7 @@ function GeneralBody({
         general
         placeholder="Ask about recent judgments or legal principles — or mention a client's name to search their case"
         lang={lang}
-        note="Auto mode · Judgments and latest orders from vakilgenius · Mention a client name to switch to their case · For information only, not legal advice — verify with the official judgment."
+        note="Auto mode · Judgments and latest orders from janatakanoon · Mention a client name to switch to their case · For information only, not legal advice — verify with the official judgment."
       />
     </div>
   );

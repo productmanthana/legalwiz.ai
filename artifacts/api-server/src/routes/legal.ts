@@ -125,7 +125,7 @@ router.post("/legal-chat/stream", async (req, res): Promise<void> => {
     return;
   }
   const send = openNdjson(res);
-  send({ type: "status", text: j ? "Searching vakilgenius for this judgment" : "Searching vakilgenius for judgments" });
+  send({ type: "status", text: j ? "Searching janatakanoon for this judgment" : "Searching janatakanoon for judgments" });
   try {
     const out = await cachedAnswer(JSON.stringify({ v: 13, j: j ?? null, lang: lang ?? "en", turns }), "judgment_chat", () =>
       judgmentChat(turns, j, lang, { onText: (text) => send({ type: "delta", text }), onStatus: (text) => send({ type: "status", text }), onReset: () => send({ type: "reset" }), userId: currentUser(req).id }),

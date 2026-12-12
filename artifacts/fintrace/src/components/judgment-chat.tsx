@@ -43,7 +43,7 @@ export function JudgmentChat({ judgment, prompts, className }: { judgment?: Judg
         {!msgs.length && !busy && (
           <div className="h-full grid grid-cols-1 place-items-center text-center">
             <div><Scale className="h-8 w-8 mx-auto text-[hsl(var(--teal))]" />
-              <p className="text-sm text-muted-foreground max-w-md mt-2">Ask anything about {judgment ? "this judgment" : "court judgments"}. Answers search vakilgenius, including recent rulings. Ask follow-up questions as needed.</p>
+              <p className="text-sm text-muted-foreground max-w-md mt-2">Ask anything about {judgment ? "this judgment" : "court judgments"}. Answers search janatakanoon, including recent rulings. Ask follow-up questions as needed.</p>
               <div className="flex flex-wrap justify-center gap-2 mt-4 max-w-lg">{prompts.map((p) => <button key={p} onClick={() => send(p)} className="text-xs rounded-full border px-3 py-1.5 hover:border-primary hover:text-primary" data-testid="button-judgment-prompt">{p}</button>)}</div>
             </div>
           </div>
@@ -59,7 +59,7 @@ export function JudgmentChat({ judgment, prompts, className }: { judgment?: Judg
             </div>
           </div>
         ))}
-        {busy && <div className="flex"><LegalAgentStatus status="Searching vakilgenius for judgments" /></div>}
+        {busy && <div className="flex"><LegalAgentStatus status="Searching janatakanoon for judgments" /></div>}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div ref={end} />
       </div>

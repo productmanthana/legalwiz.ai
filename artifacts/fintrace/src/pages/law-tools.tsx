@@ -77,7 +77,7 @@ function BenchAnalytics() {
     setBusy(false);
   };
   return (
-    <Panel title="Bench analytics" description="Judgments written by a judge, searched on vakilgenius — with a year-wise and court-wise count of the latest judgments, and the list to read.">
+    <Panel title="Bench analytics" description="Judgments written by a judge, searched on janatakanoon — with a year-wise and court-wise count of the latest judgments, and the list to read.">
       <form className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_200px_auto] items-end mb-3" onSubmit={(e) => { e.preventDefault(); if (judge.trim().length >= 3) run(); }}>
         <Field label="Judge's name"><Input value={judge} onChange={(e) => setJudge(e.target.value)} placeholder="Surname is enough, e.g. Nagarathna" data-testid="input-bench-judge" /></Field>
         <Field label="Subject (optional)"><Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. anticipatory bail" data-testid="input-bench-topic" /></Field>

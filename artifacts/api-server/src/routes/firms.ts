@@ -47,7 +47,7 @@ async function loadManagedFirm(req: Request, res: Response, firmId: number): Pro
 
 function requireSuper(req: Request, res: Response): boolean {
   if (isSuperAdmin(currentUser(req))) return true;
-  res.status(403).json({ error: "Only the vakilgenius.ai super admin can do this" });
+  res.status(403).json({ error: "Only the janatakanoon.ai super admin can do this" });
   return false;
 }
 

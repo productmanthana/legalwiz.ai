@@ -3,7 +3,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
-/* vakilgenius News pages use the design system's own components. */
+/* janatakanoon News pages use the design system's own components. */
 @source "../../vakilgenius-news/src/components";
 
 @custom-variant dark (&:is(.dark *));

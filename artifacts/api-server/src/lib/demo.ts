@@ -83,7 +83,7 @@ export async function seedDemoAccounts(): Promise<void> {
       email: lawyer.email,
       accessRole: "editor",
       note: "Demo advocate account",
-      createdBy: "vakilgenius.ai demo seed",
+      createdBy: "janatakanoon.ai demo seed",
     });
   }
 }

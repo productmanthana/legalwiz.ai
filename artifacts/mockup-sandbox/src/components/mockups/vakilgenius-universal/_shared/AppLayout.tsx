@@ -22,7 +22,7 @@ export function VakilLogo({ light }: { light?: boolean }) {
         <path d="M36.8 35.8l4.2 4.2" stroke="#2bb3a3" strokeWidth="3.4" strokeLinecap="round" />
       </svg>
       <span className={`font-bold tracking-[0.14em] text-[12.5px] ${light ? "text-white" : "text-[#172a54]"}`}>
-        vakilgenius.ai
+        janatakanoon.ai
       </span>
     </div>
   );
@@ -88,7 +88,7 @@ export function AppLayout({
         </nav>
 
         <div className="px-5 py-3 text-[10.5px] leading-relaxed text-[#cdd7ea]/50 border-t border-[#1e2d52]">
-          vakilgenius.ai organises records &amp; drafts. Advocates decide strategy and filings.
+          janatakanoon.ai organises records &amp; drafts. Advocates decide strategy and filings.
         </div>
 
         <div className="p-3 border-t border-[#1e2d52] flex items-center gap-2.5">

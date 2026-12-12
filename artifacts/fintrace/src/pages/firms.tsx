@@ -44,7 +44,7 @@ function FirmsList() {
   const rows = (q.data ?? []).filter((f) => !search || `${f.name} ${f.city ?? ""} ${f.admins.join(" ")}`.toLowerCase().includes(search.toLowerCase()));
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Super admin" title="Firms & Users" description="Every firm on vakilgenius.ai. Open a firm to change its logo and details, add users with a password they can sign in with straight away, reset passwords or switch people off."
+      <PageHeader eyebrow="Super admin" title="Firms & Users" description="Every firm on janatakanoon.ai. Open a firm to change its logo and details, add users with a password they can sign in with straight away, reset passwords or switch people off."
         actions={<Button onClick={() => setOpen(true)} data-testid="button-new-firm"><Plus className="h-4 w-4" />New firm</Button>} />
       <Panel bodyClass="p-0" actions={<Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search firms" className="h-8 w-56" data-testid="input-search-firms" />} title={`${q.data?.length ?? 0} firms`}>
         {q.isLoading ? <div className="p-4"><LoadingRows /></div> : q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div> : !rows.length ? (

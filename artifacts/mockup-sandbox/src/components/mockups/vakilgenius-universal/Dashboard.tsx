@@ -493,7 +493,7 @@ function ActionModal({ title, onClose }: { title: string; onClose: () => void })
     <div className="fixed inset-0 z-50 grid place-items-center bg-[#101b36]/35 p-4 backdrop-blur-[2px]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="action-title" className="w-full max-w-[450px] rounded-xl border border-[#dce2ec] bg-[#fdfefe] p-5 shadow-[0_24px_80px_rgba(16,27,54,.23)]">
         <div className="flex items-start justify-between">
-          <div><p className="text-[9px] font-semibold uppercase tracking-[.16em] text-[#718096]">VakilGenius chambers</p><h2 id="action-title" className="vg-display mt-1 text-[24px] text-[#172a54]">{title}</h2></div>
+          <div><p className="text-[9px] font-semibold uppercase tracking-[.16em] text-[#718096]">JanataKanoon chambers</p><h2 id="action-title" className="vg-display mt-1 text-[24px] text-[#172a54]">{title}</h2></div>
           <button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-md text-[#6e7a8f] hover:bg-[#f0f3f6]"><X className="h-4 w-4" /></button>
         </div>
         {isCreate ? (

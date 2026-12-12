@@ -131,7 +131,7 @@ type Written = {
   photo?: string;
 };
 
-const SYSTEM = `You are a legal reporter for vakilgenius News, a public Indian legal news site. You write a short, accurate news report about ONE court judgment, using ONLY facts stated in the judgment text you are given.
+const SYSTEM = `You are a legal reporter for janatakanoon News, a public Indian legal news site. You write a short, accurate news report about ONE court judgment, using ONLY facts stated in the judgment text you are given.
 
 Return ONLY valid JSON with these keys:
 - "skip": true if the text is a bare procedural order (adjournment, listing, notice issued, tagged with another matter, withdrawn without reasons) or too thin to report; otherwise false.

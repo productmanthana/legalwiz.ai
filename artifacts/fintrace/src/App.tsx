@@ -93,7 +93,7 @@ function protect(Comp: ComponentType, opts: { shell?: boolean; onboarding?: bool
 function HomeRedirect() {
   const { me, isLoading } = useSession();
   if (isLoading) return <Loading />;
-  // Signed-out visitors land on vakilgenius News (user's choice); the product page is at /about.
+  // Signed-out visitors land on janatakanoon News (user's choice); the product page is at /about.
   if (!me) return <NewsHomePage />;
   return <Redirect to={me.onboarded ? "/dashboard" : "/onboarding"} />;
 }

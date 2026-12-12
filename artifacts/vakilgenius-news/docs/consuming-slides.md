@@ -1,4 +1,4 @@
-# Consuming vakilgenius News Design System in slide decks
+# Consuming janatakanoon News Design System in slide decks
 
 Read `artifacts/vakilgenius-news/docs/AGENTS.md` first. Slide decks
 (SDM documents) do not consume CSS, Tailwind, or React components. Do NOT add

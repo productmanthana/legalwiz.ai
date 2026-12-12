@@ -27,7 +27,7 @@ export function BciNotice() {
         <div className="px-6 py-5 text-sm leading-relaxed space-y-2.5 text-foreground/85 max-h-[60vh] overflow-y-auto">
           <p>The Bar Council of India does not permit advocates to solicit work or advertise. By clicking <strong>“I agree”</strong>, you confirm that:</p>
           <ul className="list-disc pl-5 space-y-1.5">
-            <li>you are visiting vakilgenius.ai of your own accord to get information, and no one has solicited you;</li>
+            <li>you are visiting janatakanoon.ai of your own accord to get information, and no one has solicited you;</li>
             <li>the content, AI answers, judgment summaries and podcasts here are for <strong>general information only</strong> and are not legal advice;</li>
             <li>using this website does not create an advocate–client relationship;</li>
             <li>AI output can be wrong — always verify with the official judgment or an advocate before acting.</li>

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 /** The steps every answer goes through. The server's status line decides the step; time only moves it forward when the server is quiet. */
 const STEPS = [
   { label: "Understanding your question", match: /understand|question/i },
-  { label: "Searching vakilgenius", match: /search/i },
+  { label: "Searching janatakanoon", match: /search/i },
   { label: "Reading and verifying", match: /read|check|analys|verif|cross/i },
   { label: "Writing the answer", match: /summaris|writ|draft|prepar/i },
 ];
@@ -42,7 +42,7 @@ export function LegalAgentStatus({ status }: { status?: string | null } = {}) {
           <Scale className="h-4 w-4 text-[hsl(var(--teal))] relative" />
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium">vakilgenius AI agents are working</div>
+          <div className="text-sm font-medium">janatakanoon AI agents are working</div>
           <div className="text-[11px] text-muted-foreground truncate">{status || STEPS[active]!.label}</div>
         </div>
         <span className="font-mono text-xs tabular-nums text-muted-foreground" data-testid="text-agent-timer">{clock(secs)}</span>

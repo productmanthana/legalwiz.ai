@@ -60,7 +60,7 @@ function EntryCard({ e }: { e: LawFirmEntry }) {
 }
 
 export function NewsLawFirmsPage() {
-  useNewsTitle("Law Firms & Counsel · vakilgenius News", "The law firms and advocates appearing in the Supreme Court and High Court judgments reported on vakilgenius News.");
+  useNewsTitle("Law Firms & Counsel · janatakanoon News", "The law firms and advocates appearing in the Supreme Court and High Court judgments reported on janatakanoon News.");
   const r = useQuery({ queryKey: ["news-law-firms"], queryFn: () => newsFetch<{ entries: LawFirmEntry[]; stories: number }>("/news/law-firms") });
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");

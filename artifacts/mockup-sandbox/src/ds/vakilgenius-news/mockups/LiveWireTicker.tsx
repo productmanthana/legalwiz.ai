@@ -53,12 +53,12 @@ export function LiveWireTicker() {
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
     <header className="border-b">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5 px-6 py-6 md:px-10">
-        <a href="#top-stories" aria-label="vakilgenius News home" className="flex items-center gap-3"><Mark /><span className="text-2xl font-semibold tracking-tight">vakilgenius<span className="ml-2 font-serif text-3xl font-normal text-primary">News</span></span></a>
+        <a href="#top-stories" aria-label="janatakanoon News home" className="flex items-center gap-3"><Mark /><span className="text-2xl font-semibold tracking-tight">janatakanoon<span className="ml-2 font-serif text-3xl font-normal text-primary">News</span></span></a>
         <span className="hidden border-l pl-5 text-xs leading-relaxed text-muted-foreground lg:block">Indian law.<br />Clearly reported.</span>
         <div className="ml-auto flex items-center gap-2">
           <Button variant="ghost" size="icon" aria-label="Search news" onClick={() => setSearchOpen(true)}><Search /></Button>
-          <div className="hidden md:block"><Button variant="ghost" asChild><a href="https://vakilgenius.ai" target="_blank" rel="noreferrer">Sign in</a></Button></div>
-          <Button asChild><a href="https://vakilgenius.ai" target="_blank" rel="noreferrer">Try vakilgenius free <ArrowUpRight /></a></Button>
+          <div className="hidden md:block"><Button variant="ghost" asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">Sign in</a></Button></div>
+          <Button asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">Try janatakanoon free <ArrowUpRight /></a></Button>
         </div>
       </div>
       <nav aria-label="News sections" className="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto px-6 md:px-10">
@@ -104,7 +104,7 @@ export function LiveWireTicker() {
             <div className="mt-3">{headline(stories[0], true)}</div>
             <p className="mt-3 max-w-3xl font-serif text-xl leading-relaxed text-muted-foreground">{stories[0].summary}</p>
             {meta(stories[0])}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b pb-6"><span className="text-xs text-muted-foreground">By the vakilgenius News Desk · 4 min read</span><Button variant="link" size="sm" asChild><a href="https://vakilgenius.ai" target="_blank" rel="noreferrer"><Sparkles /> Ask vakilgenius about this judgment <ArrowUpRight /></a></Button></div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b pb-6"><span className="text-xs text-muted-foreground">By the janatakanoon News Desk · 4 min read</span><Button variant="link" size="sm" asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer"><Sparkles /> Ask janatakanoon about this judgment <ArrowUpRight /></a></Button></div>
           </article>
           <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
             {stories.slice(1, 4).map(s => storyCard(s))}
@@ -114,8 +114,8 @@ export function LiveWireTicker() {
       </div>
 
       <div className="my-10 flex flex-col items-start justify-between gap-5 bg-accent p-6 md:flex-row md:items-center">
-        <div className="flex items-start gap-4"><Sparkles className="mt-1 h-5 w-5 shrink-0 text-primary" /><div><p className="font-serif text-2xl font-medium">From reading a judgment to building your argument.</p><p className="mt-1 text-sm text-muted-foreground">Research the law. Find connected cases. Draft with vakilgenius.</p></div></div>
-        <Button variant="outline" asChild><a href="https://vakilgenius.ai" target="_blank" rel="noreferrer">Draft a related petition <ArrowUpRight /></a></Button>
+        <div className="flex items-start gap-4"><Sparkles className="mt-1 h-5 w-5 shrink-0 text-primary" /><div><p className="font-serif text-2xl font-medium">From reading a judgment to building your argument.</p><p className="mt-1 text-sm text-muted-foreground">Research the law. Find connected cases. Draft with janatakanoon.</p></div></div>
+        <Button variant="outline" asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">Draft a related petition <ArrowUpRight /></a></Button>
       </div>
 
       <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
@@ -143,10 +143,10 @@ export function LiveWireTicker() {
     </main>
 
     <footer className="border-t bg-muted">
-      <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-6 py-8 md:flex-row md:items-center md:px-10"><div><a href="#top-stories" className="text-xl font-semibold tracking-tight">vakilgenius <span className="font-serif font-normal text-primary">News</span></a><p className="mt-2 text-xs text-muted-foreground">Independent reporting. Informed perspectives. Open to everyone.</p></div><div className="flex flex-wrap items-center gap-5 text-xs text-muted-foreground"><a href="mailto:news@vakilgenius.ai">Contact the newsroom</a><a href="https://vakilgenius.ai" target="_blank" rel="noreferrer">About vakilgenius <ArrowUpRight className="inline h-3 w-3" /></a><span>© 2025 vakilgenius</span></div></div>
+      <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-6 py-8 md:flex-row md:items-center md:px-10"><div><a href="#top-stories" className="text-xl font-semibold tracking-tight">janatakanoon <span className="font-serif font-normal text-primary">News</span></a><p className="mt-2 text-xs text-muted-foreground">Independent reporting. Informed perspectives. Open to everyone.</p></div><div className="flex flex-wrap items-center gap-5 text-xs text-muted-foreground"><a href="mailto:news@janatakanoon.ai">Contact the newsroom</a><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer">About janatakanoon <ArrowUpRight className="inline h-3 w-3" /></a><span>© 2025 janatakanoon</span></div></div>
     </footer>
 
     <Dialog open={searchOpen} onOpenChange={setSearchOpen}><DialogContent><DialogHeader><DialogTitle>Search the legal wire</DialogTitle><DialogDescription>Find reports by court, topic or keyword.</DialogDescription></DialogHeader><Input placeholder="Search judgments, courts, topics…" aria-label="Search judgments" value={query} onChange={e => setQuery(e.target.value)} /><div className="max-h-96 space-y-4 overflow-y-auto">{results.length ? results.map(s => <div key={s.title} className="border-b pb-3"><p className="mb-1 text-xs text-primary">{s.court}</p><a href="#read-report" onClick={e => { e.preventDefault(); openStory(s); }} className="font-serif text-lg hover:text-primary">{s.title}</a></div>) : <div className="py-8 text-center"><Search className="mx-auto mb-3 h-6 w-6 text-muted-foreground" /><p className="font-serif text-xl">No matching reports</p><p className="mt-2 text-sm text-muted-foreground">Try a court name or a broader legal topic.</p><Button variant="link" onClick={() => setQuery("")}>Clear search</Button></div>}</div></DialogContent></Dialog>
-    <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent>{selected && <><DialogHeader><DialogTitle>{selected.title}</DialogTitle><DialogDescription>{selected.court} · 12 December 2026 · News Desk</DialogDescription></DialogHeader><img src={photo(selected.image)} alt={selected.court} className="h-44 w-full object-cover" /><p className="font-serif text-xl">{selected.summary}</p><div className="flex flex-wrap items-center gap-3"><Badge variant="secondary">{selected.outcome}</Badge><span className="font-mono text-xs text-muted-foreground">{selected.act}</span></div><p className="text-sm leading-relaxed text-muted-foreground">The Court emphasised that the applicable statutory safeguards must be assessed against the facts of each case. The decision turns on the material placed before the bench and should be read in that context.</p><Button asChild><a href="https://vakilgenius.ai" target="_blank" rel="noreferrer"><Sparkles /> Ask vakilgenius about this judgment <ArrowUpRight /></a></Button><p className="text-xs text-muted-foreground">For information only. This report is not legal advice.</p></>}</DialogContent></Dialog>
+    <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent>{selected && <><DialogHeader><DialogTitle>{selected.title}</DialogTitle><DialogDescription>{selected.court} · 12 December 2026 · News Desk</DialogDescription></DialogHeader><img src={photo(selected.image)} alt={selected.court} className="h-44 w-full object-cover" /><p className="font-serif text-xl">{selected.summary}</p><div className="flex flex-wrap items-center gap-3"><Badge variant="secondary">{selected.outcome}</Badge><span className="font-mono text-xs text-muted-foreground">{selected.act}</span></div><p className="text-sm leading-relaxed text-muted-foreground">The Court emphasised that the applicable statutory safeguards must be assessed against the facts of each case. The decision turns on the material placed before the bench and should be read in that context.</p><Button asChild><a href="https://janatakanoon.ai" target="_blank" rel="noreferrer"><Sparkles /> Ask janatakanoon about this judgment <ArrowUpRight /></a></Button><p className="text-xs text-muted-foreground">For information only. This report is not legal advice.</p></>}</DialogContent></Dialog>
   </div>;
 }

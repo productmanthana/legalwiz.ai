@@ -191,9 +191,9 @@ export type NavGroup = {
 };
 
 export const DESIGN_SYSTEM = {
-  title: 'vakilgenius News Design System',
+  title: 'janatakanoon News Design System',
   description:
-    'Editorial foundations and components for the public vakilgenius legal newsroom: white pages, near-black text and deep court navy.',
+    'Editorial foundations and components for the public janatakanoon legal newsroom: white pages, near-black text and deep court navy.',
 } as const;
 
 export const OVERVIEW_ENTRY: PreviewEntry = {
@@ -210,7 +210,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         id: 'brand-logo',
         name: 'Logo',
-        description: 'The vakilgenius mark on light and dark surfaces.',
+        description: 'The janatakanoon mark on light and dark surfaces.',
         Page: LogoPage,
       },
     ],

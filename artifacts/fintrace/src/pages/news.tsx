@@ -70,7 +70,7 @@ function DeskButton() {
 }
 
 export function NewsHomePage() {
-  useNewsTitle("vakilgenius News — Supreme Court and High Court judgments, clearly reported", "Free reports on the latest judgments of the Supreme Court and all High Courts of India, written from the judgments themselves.");
+  useNewsTitle("janatakanoon News — Supreme Court and High Court judgments, clearly reported", "Free reports on the latest judgments of the Supreme Court and all High Courts of India, written from the judgments themselves.");
   const q = useQuery({ queryKey: ["news-home"], queryFn: () => newsFetch<HomeData>("/news/home") });
   const [court, setCourt] = useState<string>("all");
 
@@ -184,15 +184,15 @@ export function NewsHomePage() {
 
           <aside className="my-12 flex flex-col items-start justify-between gap-5 border-y bg-accent px-5 py-6 md:px-6">
             <div className="flex items-start gap-4"><Sparkles className="mt-1 size-5 shrink-0 text-primary" />
-              <div><p className="font-serif text-2xl text-primary">Read the news. Understand the law.</p><p className="mt-1 text-sm text-muted-foreground">Go from a judgment to a researched answer with vakilgenius.</p></div>
+              <div><p className="font-serif text-2xl text-primary">Read the news. Understand the law.</p><p className="mt-1 text-sm text-muted-foreground">Go from a judgment to a researched answer with janatakanoon.</p></div>
             </div>
-            <Button variant="outline" asChild><Link href="/sign-up">Ask vakilgenius about a judgment <ArrowUpRight /></Link></Button>
+            <Button variant="outline" asChild><Link href="/sign-up">Ask janatakanoon about a judgment <ArrowUpRight /></Link></Button>
           </aside>
 
           <section className="mt-14 grid grid-cols-1 overflow-hidden bg-sidebar text-sidebar-foreground lg:grid-cols-2">
             <img src={newsPhoto("law-books")} alt={photoAlt("law-books")} className="h-56 w-full object-cover lg:h-full" loading="lazy" />
             <div className="p-6 md:p-8">
-              <p className="flex items-center gap-2 text-xs uppercase tracking-widest"><Headphones className="size-4" /> The vakilgenius podcast</p>
+              <p className="flex items-center gap-2 text-xs uppercase tracking-widest"><Headphones className="size-4" /> The janatakanoon podcast</p>
               <h2 className="mt-5 font-serif text-3xl leading-tight text-white md:text-4xl">The law, in conversation.</h2>
               <p className="mt-4 text-sm leading-relaxed text-sidebar-foreground/80">Short episodes that explain important judgments and everyday legal questions in plain words.</p>
               <Button asChild variant="secondary" className="mt-6"><Link href="/podcasts">Listen to the podcast <ArrowRight /></Link></Button>
@@ -201,7 +201,7 @@ export function NewsHomePage() {
 
           <div className="mt-12 flex flex-col items-start justify-between gap-4 border-y py-7">
             <div><h2 className="font-serif text-2xl">Put legal insight into practice.</h2><p className="mt-2 text-sm text-muted-foreground">Research the authorities. Build your argument. Draft with confidence.</p></div>
-            <Button asChild><Link href="/sign-up">Try vakilgenius free <ArrowUpRight /></Link></Button>
+            <Button asChild><Link href="/sign-up">Try janatakanoon free <ArrowUpRight /></Link></Button>
           </div>
         </div>
       </div>
@@ -223,7 +223,7 @@ export function NewsListPage({ mode }: { mode: "court" | "topic" | "search" }) {
   if (mode === "search") qs.set("q", key);
   const r = useQuery({ queryKey: ["news-list", mode, key, page], queryFn: () => newsFetch<ListData>(`/news/list?${qs.toString()}`) });
   const title = mode === "search" ? `Search: ${q}` : mode === "topic" ? (key === "Constitutional" ? "Constitutional law" : `${key} law`) : r.data?.courtName ?? "Reports";
-  useNewsTitle(`${title} · vakilgenius News`);
+  useNewsTitle(`${title} · janatakanoon News`);
 
   return (
     <NewsLayout>
@@ -253,11 +253,11 @@ export function NewsStoryPage() {
   const qc = useQueryClient();
   const r = useQuery({ queryKey: ["news-story", slug], queryFn: () => newsFetch<{ story: NewsStory & { brief: NewsBrief | null }; related: NewsCard[] }>(`/news/stories/${encodeURIComponent(slug)}`) });
   const s = r.data?.story;
-  useNewsTitle(s ? `${s.headline} · vakilgenius News` : "vakilgenius News", s?.standfirst);
+  useNewsTitle(s ? `${s.headline} · janatakanoon News` : "janatakanoon News", s?.standfirst);
   const [copied, setCopied] = useState(false);
 
   if (r.isLoading) return <NewsLayout><div className="mx-auto max-w-3xl space-y-4 py-10"><Skeleton className="h-6 w-40" /><Skeleton className="h-24 w-full" /><Skeleton className="aspect-video w-full" /></div></NewsLayout>;
-  if (r.isError || !s) return <NewsLayout><div className="py-10"><Empty title="This story is not available" text="It may have been removed. Browse the latest reports instead." /><div className="mt-6 text-center"><Button asChild variant="outline"><Link href="/">Back to vakilgenius News</Link></Button></div></div></NewsLayout>;
+  if (r.isError || !s) return <NewsLayout><div className="py-10"><Empty title="This story is not available" text="It may have been removed. Browse the latest reports instead." /><div className="mt-6 text-center"><Button asChild variant="outline"><Link href="/">Back to janatakanoon News</Link></Button></div></div></NewsLayout>;
 
   const shareUrl = `${location.origin}${import.meta.env.BASE_URL}api/share/news/${s.slug}`;
   const share = async () => {
@@ -309,8 +309,8 @@ export function NewsStoryPage() {
 
         <Separator className="my-10" />
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="font-serif text-2xl text-primary">Have a case like this?</p><p className="mt-1 text-sm text-muted-foreground">Research the law, find related judgments and draft with vakilgenius.</p></div>
-          <Button asChild><Link href={me ? "/assistant" : "/sign-up"}>Ask vakilgenius <ArrowUpRight /></Link></Button>
+          <div><p className="font-serif text-2xl text-primary">Have a case like this?</p><p className="mt-1 text-sm text-muted-foreground">Research the law, find related judgments and draft with janatakanoon.</p></div>
+          <Button asChild><Link href={me ? "/assistant" : "/sign-up"}>Ask janatakanoon <ArrowUpRight /></Link></Button>
         </div>
         <p className="mt-6 text-xs text-muted-foreground">This report is written from the judgment for general information only. It is not legal advice. Please read the full judgment before relying on it.</p>
       </article>

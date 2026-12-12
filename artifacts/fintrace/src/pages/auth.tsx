@@ -69,7 +69,7 @@ function AuthForm({ kind }: { kind: "in" | "up" }) {
       <form onSubmit={submit} className="space-y-4">
         <Link href="/" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" data-testid="link-back-home"><ArrowLeft className="h-3.5 w-3.5" />Back to home</Link>
         <div className="text-center mb-2">
-          <h1 className="font-display text-[26px] font-medium">{kind === "in" ? "Sign in to vakilgenius.ai" : "Create your vakilgenius.ai account"}</h1>
+          <h1 className="font-display text-[26px] font-medium">{kind === "in" ? "Sign in to janatakanoon.ai" : "Create your janatakanoon.ai account"}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {kind === "in" ? "Your case registers are waiting" : "For subjects, advocates, chartered accountants and authorised officers"}
           </p>
@@ -121,7 +121,7 @@ function AuthForm({ kind }: { kind: "in" | "up" }) {
         {error && <p className="text-sm text-destructive" data-testid="text-auth-error">{error}</p>}
         {kind === "up" && (
           <p className="text-[11px] text-muted-foreground leading-snug" data-testid="text-signup-consent">
-            By creating an account you agree to the <a href={`${import.meta.env.BASE_URL}terms#terms`} target="_blank" rel="noreferrer" className="underline">Terms of use</a> and consent to your data being used as set out in the <a href={`${import.meta.env.BASE_URL}terms#privacy`} target="_blank" rel="noreferrer" className="underline">Privacy notice</a>. You must be 18 or older. vakilgenius.ai gives legal information, not legal advice.
+            By creating an account you agree to the <a href={`${import.meta.env.BASE_URL}terms#terms`} target="_blank" rel="noreferrer" className="underline">Terms of use</a> and consent to your data being used as set out in the <a href={`${import.meta.env.BASE_URL}terms#privacy`} target="_blank" rel="noreferrer" className="underline">Privacy notice</a>. You must be 18 or older. janatakanoon.ai gives legal information, not legal advice.
           </p>
         )}
         <Button type="submit" className="w-full" disabled={pending} data-testid="button-auth-submit">
