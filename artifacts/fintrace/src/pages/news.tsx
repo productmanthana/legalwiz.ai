@@ -152,9 +152,12 @@ export function NewsHomePage() {
               : <Empty title={`No ${selected.short} reports yet`} text="New judgments from this High Court will be reported here as soon as they are published." />
           )}
           {across.length > 0 && (
-            <aside aria-labelledby="across-courts-title" className="min-w-0 border-t pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
-              <h2 id="across-courts-title" className="mb-5 font-serif text-2xl leading-tight">{isAll ? "Across the courts" : `More from ${selected.short}`}</h2>
-              <div className="grid grid-cols-1 gap-5">{across.map((s) => <ThumbStory key={s.id} s={s} />)}</div>
+            <aside aria-labelledby="across-courts-title" className="min-w-0 border-t pt-5 xl:relative xl:self-stretch xl:border-l xl:border-t-0 xl:pt-0">
+              {/* On wide screens the list is as tall as the lead story and scrolls on its own, so no gap opens beside it. */}
+              <div className="xl:absolute xl:inset-0 xl:flex xl:flex-col xl:pl-6">
+                <h2 id="across-courts-title" className="mb-5 font-serif text-2xl leading-tight">{isAll ? "Across the courts" : `More from ${selected.short}`}</h2>
+                <div className="grid grid-cols-1 gap-5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:pr-3" data-testid="list-across-courts">{across.map((s) => <ThumbStory key={s.id} s={s} />)}</div>
+              </div>
             </aside>
           )}
           </div>
