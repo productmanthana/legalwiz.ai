@@ -158,7 +158,11 @@ export function NewsHomePage() {
             </aside>
           )}
           </div>
-          {!isAll && hc.map((c, i) => <LeadStoryDetail key={c.id} slug={c.slug} index={i} total={hc.length} />)}
+          {(() => {
+            // Read every featured case in full right here: the chosen court's reports, or the lead + "Across the courts" stories.
+            const featured = isAll ? [...(lead ? [lead] : []), ...across] : hc;
+            return featured.map((c, i) => <LeadStoryDetail key={c.id} slug={c.slug} index={i} total={featured.length} />);
+          })()}
 
           {isAll && <section id="high-courts" className="mt-12 scroll-mt-6" aria-labelledby="selected-court-title">
             <SectionTitle id="selected-court-title" kicker={selected.key === "all" ? "Latest from every High Court" : "High Court"} title={selected.name}
