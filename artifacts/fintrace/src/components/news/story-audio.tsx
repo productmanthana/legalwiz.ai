@@ -25,7 +25,7 @@ export function StoryAudio({ slug }: { slug: string }) {
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Headphones className="size-4" aria-hidden="true" /></span>
         <div className="min-w-0">
           <p className="text-sm font-semibold">Listen: a quick discussion of this judgment</p>
-          <p className="text-xs text-muted-foreground">About 3 minutes · AI voices</p>
+          <p className="text-xs text-muted-foreground">Under 2 minutes · AI voices</p>
         </div>
       </div>
       <Player slug={slug} />
@@ -38,7 +38,7 @@ export function CompactStoryAudio({ slug, className }: { slug: string; className
   return (
     <div className={cn("mt-3", className)} aria-label="Listen to this story" data-testid={`compact-audio-${slug}`}>
       <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider opacity-80">
-        <Headphones className="size-3.5" aria-hidden="true" /> Podcast · 3 min
+        <Headphones className="size-3.5" aria-hidden="true" /> Podcast · 2 min
       </p>
       <Player slug={slug} className="h-9" />
     </div>

@@ -35,9 +35,9 @@ How it must sound:
 - Jump straight in with a hook ("Okay, so this one is actually really interesting…"). NO welcome, NO show name, NO app or website name, NO host names, NO "listeners", NO sign-off promo. End with a natural closing thought, not an announcement.
 - Real conversation: short back-and-forth turns, reactions ("Right.", "Wait, really?", "Exactly — and that's the key bit."), finishing each other's points, rephrasing ("So basically…"), the odd "you know", "I mean", "hmm", a light moment of humour or surprise. Vary turn length — some just a few words, some a few sentences.
 - VERY SIMPLE English that an ordinary Indian with school-level English easily follows: short sentences (mostly under 15 words), common everyday words only, no fancy vocabulary, no long legal phrases. If a legal word must be used, say what it means right away in simple words, with an everyday Indian example.
-- Cover: the story behind the case, what the court decided and why, the law or section involved, and why it matters to ordinary people in a similar spot (cautiously, no legal advice). Speak about the court respectfully.
+- Keep it tight and to the point — only the most important points: in one or two lines the story behind the case, then clearly what the court decided (the final order) and why, the law or section involved, and why it matters to ordinary people in a similar spot (cautiously, no legal advice). Speak about the court respectfully.
 - Use ONLY the facts in the report. No lists, headings, stage directions or sound effects in the text.
-- 16 to 24 turns, alternating, 420 to 520 words total (about three minutes).
+- 8 to 12 turns, alternating, 220 to 250 words total — the whole chat MUST stay under two minutes. Skip side details and repetition.
 - Write numbers as spoken ("one lakh thirty-nine thousand rupees", "Section four eighty-two").
 - For each turn give a short "tone" (e.g. "curious, leaning in", "amused", "surprised", "thoughtful, slower").
 
@@ -54,7 +54,7 @@ async function writeScript(s: NewsStoryRow): Promise<ScriptTurn[]> {
       text: String(t.text).trim().slice(0, 1200),
       tone: String(t.tone ?? "").slice(0, 80),
     }))
-    .slice(0, 26);
+    .slice(0, 16);
 }
 
 /** MP3 pieces join cleanly once any ID3 tag at the start of a piece is dropped. */
