@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearch } from "wouter";
+import { Link, useLocation, useParams, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, ExternalLink, Headphones, Pin, Share2, Sparkles, EyeOff, Eye, RefreshCw } from "lucide-react";
 import { Badge } from "@workspace/vakilgenius-news/components/ui/badge";
@@ -12,6 +12,7 @@ import { LeadStoryDetail } from "@/components/news/lead-story-detail";
 import { courtPhoto } from "@/components/news/court-photos";
 import { CompactStoryAudio } from "@/components/news/story-audio";
 import { Empty, newsDate, newsFetch, newsPhoto, photoAlt, SectionTitle, StoryCard, TextStory, ThumbStory, type NewsCard, type NewsStory } from "@/components/news/news-cards";
+import { activeFilterCount, NewsFilters, type NewsFacets, type NewsFilterValue } from "@/components/news/news-filters";
 
 type HomeData = {
   lead: NewsCard | null;
@@ -22,7 +23,7 @@ type HomeData = {
   byTopic: Record<string, NewsCard[]>;
   total: number;
 };
-type ListData = { stories: NewsCard[]; total: number; page: number; pageSize: number; courtName: string | null };
+type ListData = { stories: NewsCard[]; total: number; page: number; pageSize: number; courtName: string | null; facets?: NewsFacets };
 
 
 function Loading() {
@@ -209,29 +210,93 @@ export function NewsHomePage() {
   );
 }
 
-/** Court, topic and search listings. */
+/** Court, topic and search listings — each carrying the full filter bar. */
 export function NewsListPage({ mode }: { mode: "court" | "topic" | "search" }) {
   const params = useParams<{ court?: string; topic?: string }>();
+  const [loc, nav] = useLocation();
   const search = new URLSearchParams(useSearch());
-  const q = search.get("q") ?? "";
+  const section = mode === "court" ? params.court ?? "" : mode === "topic" ? params.topic ?? "" : "";
+  const value: NewsFilterValue = {
+    q: search.get("q") ?? "",
+    court: mode === "court" ? section : search.get("court") ?? "",
+    topic: mode === "topic" ? section : search.get("topic") ?? "",
+    outcome: search.get("outcome") ?? "",
+    law: search.get("law") ?? "",
+    from: search.get("from") ?? "",
+    to: search.get("to") ?? "",
+    audio: search.get("audio") === "1",
+    sort: search.get("sort") === "oldest" ? "oldest" : "newest",
+  };
   const [page, setPage] = useState(0);
-  const key = mode === "court" ? params.court ?? "" : mode === "topic" ? params.topic ?? "" : q;
-  useEffect(() => setPage(0), [key]);
+  // Any filter change starts the list again from its first page.
+  const signature = JSON.stringify(value);
+  useEffect(() => setPage(0), [signature]);
+
   const qs = new URLSearchParams({ page: String(page) });
-  if (mode === "court") qs.set("court", key);
-  if (mode === "topic") qs.set("topic", key);
-  if (mode === "search") qs.set("q", key);
-  const r = useQuery({ queryKey: ["news-list", mode, key, page], queryFn: () => newsFetch<ListData>(`/news/list?${qs.toString()}`) });
-  const title = mode === "search" ? `Search: ${q}` : mode === "topic" ? (key === "Constitutional" ? "Constitutional law" : `${key} law`) : r.data?.courtName ?? "Reports";
+  if (value.court) qs.set("court", value.court);
+  if (value.topic) qs.set("topic", value.topic);
+  if (value.q) qs.set("q", value.q);
+  if (value.outcome) qs.set("outcome", value.outcome);
+  if (value.law) qs.set("law", value.law);
+  if (value.from) qs.set("from", value.from);
+  if (value.to) qs.set("to", value.to);
+  if (value.audio) qs.set("audio", "1");
+  if (value.sort === "oldest") qs.set("sort", "oldest");
+  const r = useQuery({ queryKey: ["news-list", mode, section, qs.toString()], queryFn: () => newsFetch<ListData>(`/news/list?${qs.toString()}`) });
+  // Keep the last choices on screen while a filtered list loads, so the dropdowns never empty.
+  const [facets, setFacets] = useState<NewsFacets | undefined>(undefined);
+  useEffect(() => { if (r.data?.facets) setFacets(r.data.facets); }, [r.data]);
+  const title = mode === "search" ? `Search: ${value.q}` : mode === "topic" ? (section === "Constitutional" ? "Constitutional law" : `${section} law`) : r.data?.courtName ?? "Reports";
   useNewsTitle(`${title} · Janata Kanoon News`);
+
+  const path = loc.split("?")[0];
+  // The filters live in the URL, so a filtered list can be shared, reloaded and walked back.
+  const urlFor = (f: NewsFilterValue, base = path) => {
+    const p = new URLSearchParams();
+    if (f.q) p.set("q", f.q);
+    if (mode !== "court" && f.court) p.set("court", f.court);
+    if (mode !== "topic" && f.topic) p.set("topic", f.topic);
+    if (f.outcome) p.set("outcome", f.outcome);
+    if (f.law) p.set("law", f.law);
+    if (f.from) p.set("from", f.from);
+    if (f.to) p.set("to", f.to);
+    if (f.audio) p.set("audio", "1");
+    if (f.sort === "oldest") p.set("sort", "oldest");
+    return p.toString() ? `${base}?${p}` : base;
+  };
+  const apply = (patch: Partial<NewsFilterValue>) => {
+    // A court or a topic is a section with a page of its own.
+    if (mode === "court" && patch.court !== undefined && patch.court !== section) {
+      nav(urlFor({ ...value, court: "" }, `/news/court/${patch.court || "high-courts"}`));
+      return;
+    }
+    if (mode === "topic" && patch.topic !== undefined && patch.topic !== section) {
+      nav(urlFor({ ...value, topic: "" }, `/news/topic/${patch.topic}`));
+      return;
+    }
+    nav(urlFor({ ...value, ...patch }), { replace: true });
+  };
 
   return (
     <NewsLayout>
       <div className="py-8">
         <SectionTitle kicker={mode === "search" ? `${r.data?.total ?? 0} matching reports` : mode === "topic" ? "Topic" : "Court"} title={title} />
+        <NewsFilters
+          value={value}
+          facets={facets}
+          total={r.data?.total}
+          allowAllCourt={mode !== "court"}
+          allowAllTopic={mode !== "topic"}
+          onChange={apply}
+          onClear={() => nav(path, { replace: true })}
+        />
         {r.isLoading ? <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-80 w-full" />)}</div>
           : r.isError || !r.data ? <ErrorBox message={(r.error as Error)?.message ?? ""} retry={() => r.refetch()} />
-          : r.data.stories.length === 0 ? <Empty title="No reports yet" text={mode === "search" ? "Try a court name, a section such as S. 138 NI Act, or a broader topic." : "New judgments will be reported here as soon as they are published."} />
+          : r.data.stories.length === 0 ? (
+            activeFilterCount(value) > 0
+              ? <Empty title="No report matches these filters" text="Try clearing one or two filters, widening the dates, or searching a different word." />
+              : <Empty title="No reports yet" text={mode === "search" ? "Try a court name, a section such as S. 138 NI Act, or a broader topic." : "New judgments will be reported here as soon as they are published."} />
+          )
           : <>
             <div className="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">{r.data.stories.map((s) => <StoryCard key={s.id} s={s} />)}</div>
             {r.data.total > r.data.pageSize && (

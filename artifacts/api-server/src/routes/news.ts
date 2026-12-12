@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, count, desc, eq, ilike, inArray, isNotNull, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, lte, or, type SQL } from "drizzle-orm";
 import { db, newsAudioTable, newsStoriesTable, type NewsStoryRow } from "@workspace/db";
 import { currentUser, intParam, isSuperAdmin } from "../lib/access";
 import { audit } from "../lib/audit";
@@ -53,29 +53,72 @@ newsPublicRouter.get("/news/home", async (_req, res): Promise<void> => {
   });
 });
 
-/** A list of stories: by court, topic or a search. */
+/** Escapes a user string for a LIKE pattern. */
+const likeOf = (v: string) => `%${v.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+/** A date filter is only used when it is a real YYYY-MM-DD. */
+const dayOf = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+
+/**
+ * A list of stories: by court, topic or a search, narrowed by any of the filters the
+ * listing pages offer — court, topic, outcome, Act/section, judgment dates, audio and order.
+ */
 newsPublicRouter.get("/news/list", async (req, res): Promise<void> => {
-  const court = typeof req.query["court"] === "string" ? req.query["court"] : "";
-  const topic = typeof req.query["topic"] === "string" ? req.query["topic"] : "";
-  const q = typeof req.query["q"] === "string" ? req.query["q"].trim().slice(0, 100) : "";
+  const str = (k: string) => (typeof req.query[k] === "string" ? (req.query[k] as string).trim() : "");
+  const court = str("court");
+  const topic = str("topic");
+  const q = str("q").slice(0, 100);
+  const outcome = str("outcome");
+  const law = str("law");
+  const from = dayOf(str("from"));
+  const to = dayOf(str("to"));
+  const audioOnly = str("audio") === "1";
+  const oldest = str("sort") === "oldest";
   const page = Math.max(0, Number(req.query["page"]) || 0);
+
   const conds: SQL[] = [visible];
   if (court === "high-courts") conds.push(eq(newsStoriesTable.courtType, "hc"));
   else if (court) conds.push(eq(newsStoriesTable.courtKey, court));
   if (topic) conds.push(eq(newsStoriesTable.topic, topic));
+  if (outcome) conds.push(eq(newsStoriesTable.outcome, outcome));
+  if (law) conds.push(ilike(newsStoriesTable.law, likeOf(law)));
+  if (from) conds.push(gte(newsStoriesTable.judgmentDate, from));
+  if (to) conds.push(lte(newsStoriesTable.judgmentDate, to));
+  if (audioOnly) conds.push(inArray(newsStoriesTable.id, db.select({ id: newsAudioTable.storyId }).from(newsAudioTable)));
   if (q) {
-    const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+    const like = likeOf(q);
     conds.push(or(ilike(newsStoriesTable.headline, like), ilike(newsStoriesTable.standfirst, like), ilike(newsStoriesTable.court, like),
       ilike(newsStoriesTable.law, like), ilike(newsStoriesTable.topic, like), ilike(newsStoriesTable.body, like))!);
   }
   const where = and(...conds);
-  const [rows, [n]] = await Promise.all([
-    db.select().from(newsStoriesTable).where(where).orderBy(...order).limit(24).offset(page * 24),
+  const [rows, [n], facetRows] = await Promise.all([
+    db.select().from(newsStoriesTable).where(where).orderBy(...(oldest ? [asc(newsStoriesTable.judgmentDate), asc(newsStoriesTable.publishedAt)] : order)).limit(24).offset(page * 24),
     db.select({ n: count() }).from(newsStoriesTable).where(where),
+    // The choices every filter offers, taken from the reports themselves.
+    db.select({ courtType: newsStoriesTable.courtType, courtKey: newsStoriesTable.courtKey, topic: newsStoriesTable.topic, outcome: newsStoriesTable.outcome, law: newsStoriesTable.law }).from(newsStoriesTable).where(visible),
   ]);
+
+  const courtCounts = new Map<string, number>();
+  let sc = 0, hc = 0;
+  for (const r of facetRows) {
+    if (r.courtType === "sc") { sc++; continue; }
+    hc++;
+    courtCounts.set(r.courtKey, (courtCounts.get(r.courtKey) ?? 0) + 1);
+  }
+  const unique = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort();
+  const facets = {
+    courts: [
+      { key: SUPREME_COURT.key, name: SUPREME_COURT.name, short: SUPREME_COURT.short, count: sc },
+      { key: "high-courts", name: "All High Courts", short: "All High Courts", count: hc },
+      ...NEWS_HIGH_COURTS.map((c) => ({ key: c.key, name: c.name, short: c.short, count: courtCounts.get(c.key) ?? 0 })),
+    ],
+    topics: NEWS_TOPICS.map((t) => ({ name: t, count: facetRows.filter((r) => r.topic === t).length })),
+    outcomes: unique(facetRows.map((r) => r.outcome)),
+    laws: unique(facetRows.map((r) => r.law)).slice(0, 200),
+  };
+
   const c = court && court !== "high-courts" ? courtByKey(court) : null;
   const withAudio = await audioSet(rows);
-  res.json({ stories: rows.map((s) => toCard(s, withAudio)), total: Number(n?.n ?? 0), page, pageSize: 24, courtName: c?.name ?? (court === "high-courts" ? "High Courts" : null) });
+  res.json({ stories: rows.map((s) => toCard(s, withAudio)), total: Number(n?.n ?? 0), page, pageSize: 24, courtName: c?.name ?? (court === "high-courts" ? "High Courts" : null), facets });
 });
 
 /** Law Firms: firms and advocates who appeared in the judgments we report, each with their cases. */
