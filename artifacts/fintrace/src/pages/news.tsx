@@ -19,6 +19,8 @@ type HomeData = {
   byTopic: Record<string, NewsCard[]>;
   total: number;
 };
+// Court-specific building photos in public/images/news/hc-<key>.jpg; other courts use the generic High Court photo.
+const COURT_PHOTOS = new Set(["karnataka"]);
 type ListData = { stories: NewsCard[]; total: number; page: number; pageSize: number; courtName: string | null };
 
 
@@ -79,10 +81,13 @@ export function NewsHomePage() {
   const courts = [all, ...d.highCourts];
   const selected = courts.find((c) => c.key === court) ?? all;
   const hc = d.byCourt[selected.key] ?? [];
-  const lead = d.lead;
-  // One story per High Court, and no photo repeated, so the list never shows the same court twice.
-  const across: NewsCard[] = [];
-  for (const s of d.latest) {
+  const isAll = selected.key === "all";
+  // A chosen High Court leads with its own newest report, pictured with that court's building.
+  const lead = isAll ? d.lead : hc[0] ?? null;
+  const leadPhoto = !lead ? "" : lead.courtType === "sc" ? "supreme-court" : COURT_PHOTOS.has(lead.courtKey) ? `hc-${lead.courtKey}` : isAll ? lead.imageKey : "high-court";
+  // All courts: one story per High Court, no photo repeated. One court: its other reports.
+  const across: NewsCard[] = isAll ? [] : hc.slice(1, 7);
+  if (isAll) for (const s of d.latest) {
     if (across.length >= 6) break;
     if (s.courtType !== "hc" || s.id === lead?.id) continue;
     if (across.some((a) => a.courtKey === s.courtKey || a.imageKey === s.imageKey)) continue;
@@ -90,7 +95,7 @@ export function NewsHomePage() {
   }
   const choose = (key: string) => {
     setCourt(key);
-    document.getElementById("high-courts")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("court-lead")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
@@ -121,10 +126,10 @@ export function NewsHomePage() {
         </aside>
 
         <div className="min-w-0">
-          <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <div id="court-lead" className="grid scroll-mt-6 grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
           {lead ? (
             <article className="relative isolate flex min-h-[26rem] items-end overflow-hidden bg-sidebar text-sidebar-foreground md:min-h-[36rem]">
-              <img className="absolute inset-0 -z-20 h-full w-full object-cover" src={newsPhoto(lead.courtType === "sc" ? "supreme-court" : lead.imageKey)} alt={photoAlt(lead.courtType === "sc" ? "supreme-court" : lead.imageKey)} fetchPriority="high" />
+              <img className="absolute inset-0 -z-20 h-full w-full object-cover" src={newsPhoto(leadPhoto)} alt={leadPhoto.startsWith("hc-") ? `The ${lead.court} building` : photoAlt(leadPhoto)} fetchPriority="high" />
               <div className="absolute inset-0 -z-10 bg-gradient-to-t from-sidebar via-sidebar/70 to-transparent" />
               <div className="w-full p-5 pt-24 md:p-10 md:pt-32">
                 <div className="mb-5 flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-widest"><Badge>Lead story</Badge><span>{lead.court}</span></div>
@@ -141,17 +146,19 @@ export function NewsHomePage() {
               </div>
             </article>
           ) : (
-            <Empty title="The first reports are on their way" text="Our news desk writes reports from the latest Supreme Court and High Court judgments every few hours. Please check back soon." />
+            isAll
+              ? <Empty title="The first reports are on their way" text="Our news desk writes reports from the latest Supreme Court and High Court judgments every few hours. Please check back soon." />
+              : <Empty title={`No ${selected.short} reports yet`} text="New judgments from this High Court will be reported here as soon as they are published." />
           )}
           {across.length > 0 && (
             <aside aria-labelledby="across-courts-title" className="min-w-0 border-t pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
-              <h2 id="across-courts-title" className="mb-5 font-serif text-2xl leading-tight">Across the courts</h2>
+              <h2 id="across-courts-title" className="mb-5 font-serif text-2xl leading-tight">{isAll ? "Across the courts" : `More from ${selected.short}`}</h2>
               <div className="grid grid-cols-1 gap-5">{across.map((s) => <ThumbStory key={s.id} s={s} />)}</div>
             </aside>
           )}
           </div>
 
-          <section id="high-courts" className="mt-12 scroll-mt-6" aria-labelledby="selected-court-title">
+          {isAll && <section id="high-courts" className="mt-12 scroll-mt-6" aria-labelledby="selected-court-title">
             <SectionTitle id="selected-court-title" kicker={selected.key === "all" ? "Latest from every High Court" : "High Court"} title={selected.name}
               href={`/news/court/${selected.key === "all" ? "high-courts" : selected.key}`} />
             <div aria-live="polite">
@@ -162,7 +169,7 @@ export function NewsHomePage() {
                 </>
               ) : <Empty title={`No ${selected.short} reports yet`} text="New judgments from this High Court will be reported here as soon as they are published." />}
             </div>
-          </section>
+          </section>}
 
           <aside className="my-12 flex flex-col items-start justify-between gap-5 border-y bg-accent px-5 py-6 md:px-6">
             <div className="flex items-start gap-4"><Sparkles className="mt-1 size-5 shrink-0 text-primary" />
