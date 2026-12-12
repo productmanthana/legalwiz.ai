@@ -8,6 +8,7 @@ import { Separator } from "@workspace/vakilgenius-news/components/ui/separator";
 import { Skeleton } from "@workspace/vakilgenius-news/components/ui/skeleton";
 import { NewsLayout, useNewsMe, useNewsTitle } from "@/components/news/news-layout";
 import { KeyTakeaways, StoryViews, type NewsBrief } from "@/components/news/story-views";
+import { courtPhoto } from "@/components/news/court-photos";
 import { Empty, newsDate, newsFetch, newsPhoto, photoAlt, SectionTitle, StoryCard, TextStory, ThumbStory, type NewsCard, type NewsStory } from "@/components/news/news-cards";
 
 type HomeData = {
@@ -19,8 +20,6 @@ type HomeData = {
   byTopic: Record<string, NewsCard[]>;
   total: number;
 };
-// Court-specific building photos in public/images/news/hc-<key>.jpg; other courts use the generic High Court photo.
-const COURT_PHOTOS = new Set(["karnataka"]);
 type ListData = { stories: NewsCard[]; total: number; page: number; pageSize: number; courtName: string | null };
 
 
@@ -84,7 +83,7 @@ export function NewsHomePage() {
   const isAll = selected.key === "all";
   // A chosen High Court leads with its own newest report, pictured with that court's building.
   const lead = isAll ? d.lead : hc[0] ?? null;
-  const leadPhoto = !lead ? "" : lead.courtType === "sc" ? "supreme-court" : COURT_PHOTOS.has(lead.courtKey) ? `hc-${lead.courtKey}` : isAll ? lead.imageKey : "high-court";
+  const leadPhoto = lead ? courtPhoto(lead.courtType === "sc" ? "supreme-court" : lead.courtKey) : null;
   // All courts: one story per High Court, no photo repeated. One court: its other reports.
   const across: NewsCard[] = isAll ? [] : hc.slice(1, 7);
   if (isAll) for (const s of d.latest) {
@@ -129,7 +128,8 @@ export function NewsHomePage() {
           <div id="court-lead" className="grid scroll-mt-6 grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
           {lead ? (
             <article className="relative isolate flex min-h-[26rem] items-end overflow-hidden bg-sidebar text-sidebar-foreground md:min-h-[36rem]">
-              <img className="absolute inset-0 -z-20 h-full w-full object-cover" src={newsPhoto(leadPhoto)} alt={leadPhoto.startsWith("hc-") ? `The ${lead.court} building` : photoAlt(leadPhoto)} fetchPriority="high" />
+              <img className="absolute inset-0 -z-20 h-full w-full object-cover" src={leadPhoto!.src} alt={`The ${lead.court} building`} fetchPriority="high" />
+              {leadPhoto!.credit && <a href={leadPhoto!.credit} target="_blank" rel="noreferrer" className="absolute right-3 top-3 rounded bg-black/40 px-2 py-0.5 text-[10px] text-white/80 hover:text-white">Photo: Wikimedia Commons</a>}
               <div className="absolute inset-0 -z-10 bg-gradient-to-t from-sidebar via-sidebar/70 to-transparent" />
               <div className="w-full p-5 pt-24 md:p-10 md:pt-32">
                 <div className="mb-5 flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-widest"><Badge>Lead story</Badge><span>{lead.court}</span></div>
