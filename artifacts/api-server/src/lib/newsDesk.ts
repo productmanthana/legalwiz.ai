@@ -29,6 +29,19 @@ export const NEWS_HIGH_COURTS: NewsCourt[] = [
   { key: "telangana", name: "Telangana High Court", short: "Telangana", doctypes: "telangana", perRun: 4 },
   { key: "rajasthan", name: "Rajasthan High Court", short: "Rajasthan", doctypes: "rajasthan", perRun: 4 },
   { key: "madhya-pradesh", name: "Madhya Pradesh High Court", short: "Madhya Pradesh", doctypes: "madhyapradesh", perRun: 4 },
+  { key: "andhra-pradesh", name: "Andhra Pradesh High Court", short: "Andhra Pradesh", doctypes: "andhra", perRun: 3 },
+  { key: "patna", name: "Patna High Court", short: "Patna", doctypes: "patna", perRun: 3 },
+  { key: "orissa", name: "Orissa High Court", short: "Orissa", doctypes: "orissa", perRun: 3 },
+  { key: "gauhati", name: "Gauhati High Court", short: "Gauhati", doctypes: "gauhati", perRun: 3 },
+  { key: "jharkhand", name: "Jharkhand High Court", short: "Jharkhand", doctypes: "jharkhand", perRun: 3 },
+  { key: "chhattisgarh", name: "Chhattisgarh High Court", short: "Chhattisgarh", doctypes: "chattisgarh", perRun: 3 },
+  { key: "jammu-kashmir", name: "Jammu & Kashmir and Ladakh High Court", short: "Jammu & Kashmir", doctypes: "jammu,srinagar", perRun: 3 },
+  { key: "himachal-pradesh", name: "Himachal Pradesh High Court", short: "Himachal Pradesh", doctypes: "himachal_pradesh", perRun: 3 },
+  { key: "uttarakhand", name: "Uttarakhand High Court", short: "Uttarakhand", doctypes: "uttaranchal", perRun: 3 },
+  { key: "tripura", name: "Tripura High Court", short: "Tripura", doctypes: "tripura", perRun: 2 },
+  { key: "meghalaya", name: "Meghalaya High Court", short: "Meghalaya", doctypes: "meghalaya", perRun: 2 },
+  { key: "manipur", name: "Manipur High Court", short: "Manipur", doctypes: "manipur", perRun: 2 },
+  { key: "sikkim", name: "Sikkim High Court", short: "Sikkim", doctypes: "sikkim", perRun: 2 },
 ];
 
 export const NEWS_TOPICS = ["Criminal", "Tax", "Property", "Family", "Service", "Consumer", "Constitutional", "Civil", "Commercial", "Other"] as const;

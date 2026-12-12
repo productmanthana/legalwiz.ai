@@ -27,7 +27,8 @@ newsPublicRouter.get("/news/home", async (_req, res): Promise<void> => {
   const sc = rows.filter((r) => r.courtType === "sc");
   const lead = sc.find((r) => r.pinned) ?? rows.find((r) => r.pinned) ?? sc[0] ?? rows[0] ?? null;
   const byCourt: Record<string, Card[]> = {};
-  for (const c of NEWS_HIGH_COURTS) byCourt[c.key] = rows.filter((r) => r.courtKey === c.key).slice(0, 6).map(card);
+  for (const c of NEWS_HIGH_COURTS) byCourt[c.key] = rows.filter((r) => r.courtKey === c.key).slice(0, 12).map(card);
+  byCourt["all"] = rows.filter((r) => r.courtType === "hc").slice(0, 24).map(card);
   const byTopic: Record<string, Card[]> = {};
   for (const t of NEWS_TOPICS) byTopic[t] = rows.filter((r) => r.topic === t).slice(0, 4).map(card);
   res.json({

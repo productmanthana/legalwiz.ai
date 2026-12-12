@@ -68,32 +68,22 @@ function DeskButton() {
 }
 
 export function NewsHomePage() {
-  useNewsTitle("vakilgenius News — Supreme Court and High Court judgments, clearly reported", "Free reports on the latest judgments of the Supreme Court and 12 High Courts of India, written from the judgments themselves.");
+  useNewsTitle("vakilgenius News — Supreme Court and High Court judgments, clearly reported", "Free reports on the latest judgments of the Supreme Court and all High Courts of India, written from the judgments themselves.");
   const q = useQuery({ queryKey: ["news-home"], queryFn: () => newsFetch<HomeData>("/news/home") });
-  const [court, setCourt] = useState<string>(() => (typeof localStorage !== "undefined" && localStorage.getItem(STATE_KEY)) || "karnataka");
+  const [court, setCourt] = useState<string>(() => (typeof localStorage !== "undefined" && localStorage.getItem(STATE_KEY)) || "all");
   useEffect(() => { try { localStorage.setItem(STATE_KEY, court); } catch { /* private mode */ } }, [court]);
 
   if (q.isLoading) return <NewsLayout><Loading /></NewsLayout>;
   if (q.isError || !q.data) return <NewsLayout><ErrorBox message={(q.error as Error)?.message ?? ""} retry={() => q.refetch()} /></NewsLayout>;
   const d = q.data;
-  const selected = d.highCourts.find((c) => c.key === court) ?? d.highCourts[0]!;
+  // "All High Courts" first, then every High Court; the main column shows only the chosen one.
+  const all = { key: "all", name: "All High Courts", short: "All High Courts", count: d.highCourts.reduce((n, c) => n + c.count, 0) };
+  const courts = [all, ...d.highCourts];
+  const selected = courts.find((c) => c.key === court) ?? all;
   const hc = d.byCourt[selected.key] ?? [];
-  const lead = d.lead;
-  const leadIds = new Set([lead?.id, ...hc.map((s) => s.id)]);
-  // One story per High Court, and no photo repeated, so the list never shows the same court twice.
-  const across: NewsCard[] = [];
-  for (const s of d.latest) {
-    if (across.length >= 6) break;
-    if (s.courtType !== "hc" || s.courtKey === selected.key || s.id === lead?.id) continue;
-    if (across.some((a) => a.courtKey === s.courtKey || a.imageKey === s.imageKey)) continue;
-    across.push(s);
-  }
-  const headlines = d.latest.filter((s) => !leadIds.has(s.id) && !across.some((a) => a.id === s.id)).slice(0, 3);
-  const everyday = (["Tax", "Property", "Family", "Consumer"] as const).map((t) => ({ t, s: d.byTopic[t]?.[0] })).filter((x): x is { t: typeof x.t; s: NewsCard } => !!x.s);
-  const criminal = d.byTopic["Criminal"] ?? [];
   const choose = (key: string) => {
     setCourt(key);
-    if (window.matchMedia("(max-width: 767px)").matches) document.getElementById("high-courts")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("high-courts")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
@@ -109,8 +99,8 @@ export function NewsHomePage() {
           <div className="border bg-accent p-4">
             <h2 id="your-court-title" className="font-serif text-3xl leading-tight">Your High Court</h2>
             <p className="mb-4 mt-3 text-sm leading-relaxed text-muted-foreground">The decisions shaping your practice, closer to home.</p>
-            <div className="grid grid-cols-1 gap-1" aria-label="High Court reports by state">
-              {d.highCourts.map((c) => (
+            <div className="grid max-h-[60vh] grid-cols-1 gap-1 overflow-y-auto pr-1" aria-label="High Court reports by state">
+              {courts.map((c) => (
                 <Button key={c.key} size="sm" variant={selected.key === c.key ? "default" : "ghost"} aria-pressed={selected.key === c.key}
                   aria-label={`${c.short}, ${c.count} ${c.count === 1 ? "story" : "stories"}`} className="w-full justify-between gap-2"
                   onClick={() => choose(c.key)} data-testid={`button-court-${c.key}`}>
@@ -119,58 +109,23 @@ export function NewsHomePage() {
                 </Button>
               ))}
             </div>
-            <p className="mt-4 border-t pt-4 text-xs leading-relaxed text-muted-foreground">Reports from 12 High Courts.<br />Open to everyone. No subscription required.</p>
+            <p className="mt-4 border-t pt-4 text-xs leading-relaxed text-muted-foreground">Reports from all {d.highCourts.length} High Courts.<br />Open to everyone. No subscription required.</p>
           </div>
         </aside>
 
         <div className="min-w-0">
-          <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          {lead ? (
-            <article className="relative isolate flex min-h-[26rem] items-end overflow-hidden bg-sidebar text-sidebar-foreground md:min-h-[36rem]">
-              <img className="absolute inset-0 -z-20 h-full w-full object-cover" src={newsPhoto(lead.courtType === "sc" ? "supreme-court" : lead.imageKey)} alt={photoAlt(lead.courtType === "sc" ? "supreme-court" : lead.imageKey)} fetchPriority="high" />
-              <div className="absolute inset-0 -z-10 bg-gradient-to-t from-sidebar via-sidebar/70 to-transparent" />
-              <div className="w-full p-5 pt-24 md:p-10 md:pt-32">
-                <div className="mb-5 flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-widest"><Badge>Lead story</Badge><span>{lead.court}</span></div>
-                <h1 className="max-w-3xl font-serif text-3xl font-medium leading-tight tracking-tight text-white md:text-5xl">
-                  <Link href={`/news/${lead.slug}`} data-testid="link-lead-story">{lead.headline}</Link>
-                </h1>
-                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-sidebar-foreground/85 md:text-base">{lead.standfirst}</p>
-                <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 text-xs">
-                  <span>{newsDate(lead)}</span><span className="h-3 border-l border-sidebar-foreground/40" /><span>{lead.readMinutes} min read</span>
-                  {lead.law && <span className="font-mono">{lead.law}</span>}
-                  {lead.outcome && <Badge variant="secondary">{lead.outcome}</Badge>}
-                  <Link href={`/news/${lead.slug}`} className="flex items-center gap-2 font-medium sm:ml-auto">Read the story <ArrowRight className="size-4" /></Link>
-                </div>
-              </div>
-            </article>
-          ) : (
-            <Empty title="The first reports are on their way" text="Our news desk writes reports from the latest Supreme Court and High Court judgments every few hours. Please check back soon." />
-          )}
-          {across.length > 0 && (
-            <aside aria-labelledby="across-courts-title" className="min-w-0 border-t pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
-              <h2 id="across-courts-title" className="mb-5 font-serif text-2xl leading-tight">Across the courts</h2>
-              <div className="grid grid-cols-1 gap-5">{across.map((s) => <ThumbStory key={s.id} s={s} />)}</div>
-            </aside>
-          )}
-          </div>
-
-          <section id="high-courts" className="mt-12 scroll-mt-6" aria-labelledby="selected-court-title">
-            <SectionTitle id="selected-court-title" kicker="Across the benches" title={selected.name} href={`/news/court/${selected.key}`} />
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" aria-live="polite">
-              <div className="min-w-0">
-                {hc[0] ? <StoryCard s={hc[0]} large /> : <Empty title={`No ${selected.short} reports yet`} text="New judgments from this High Court will be reported here as soon as they are published." />}
-              </div>
-              {hc.length > 1 && <div className="min-w-0 space-y-5">{hc.slice(1, 5).map((s) => <ThumbStory key={s.id} s={s} kicker={`Also from ${selected.short}`} />)}</div>}
+          <section id="high-courts" className="scroll-mt-6" aria-labelledby="selected-court-title">
+            <SectionTitle id="selected-court-title" kicker={selected.key === "all" ? "Latest from every High Court" : "High Court"} title={selected.name}
+              href={`/news/court/${selected.key === "all" ? "high-courts" : selected.key}`} />
+            <div aria-live="polite">
+              {hc[0] ? (
+                <>
+                  <StoryCard s={hc[0]} large />
+                  {hc.length > 1 && <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">{hc.slice(1).map((s) => <StoryCard key={s.id} s={s} />)}</div>}
+                </>
+              ) : <Empty title={`No ${selected.short} reports yet`} text="New judgments from this High Court will be reported here as soon as they are published." />}
             </div>
           </section>
-
-          {headlines.length > 0 && <>
-            <div className="mb-7 mt-12 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
-              <h2 className="font-serif text-3xl">In the headlines</h2>
-              <span className="text-xs uppercase tracking-wider text-muted-foreground">Latest reports</span>
-            </div>
-            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">{headlines.map((s) => <StoryCard key={s.id} s={s} />)}</div>
-          </>}
 
           <aside className="my-12 flex flex-col items-start justify-between gap-5 border-y bg-accent px-5 py-6 md:px-6">
             <div className="flex items-start gap-4"><Sparkles className="mt-1 size-5 shrink-0 text-primary" />
@@ -178,34 +133,6 @@ export function NewsHomePage() {
             </div>
             <Button variant="outline" asChild><Link href="/sign-up">Ask vakilgenius about a judgment <ArrowUpRight /></Link></Button>
           </aside>
-
-          {d.supremeCourt.length > 0 && (
-            <section id="supreme-court" className="scroll-mt-6">
-              <SectionTitle title="Supreme Court" kicker="From the apex court" href="/news/court/supreme-court" />
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">{d.supremeCourt.slice(0, 2).map((s) => <StoryCard key={s.id} s={s} large />)}</div>
-            </section>
-          )}
-
-          {criminal.length > 0 && (
-            <section className="mt-14">
-              <SectionTitle title="Criminal law" kicker="Liberty · Procedure · Justice" href="/news/topic/Criminal" />
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">{criminal.slice(0, 2).map((s) => <StoryCard key={s.id} s={s} large />)}</div>
-            </section>
-          )}
-
-          {everyday.length > 0 && (
-            <section className="mt-14">
-              <SectionTitle title="Law in everyday life" kicker="Beyond the courtroom" />
-              <div className="grid grid-cols-1 gap-x-8 gap-y-12 lg:grid-cols-2">
-                {everyday.map(({ t, s }) => (
-                  <div key={t}>
-                    <Link href={`/news/topic/${t}`} className="mb-4 block border-b pb-3 text-sm font-semibold text-primary hover:underline">{t}</Link>
-                    <StoryCard s={s} large />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
 
           <section className="mt-14 grid grid-cols-1 overflow-hidden bg-sidebar text-sidebar-foreground lg:grid-cols-2">
             <img src={newsPhoto("law-books")} alt={photoAlt("law-books")} className="h-56 w-full object-cover lg:h-full" loading="lazy" />
