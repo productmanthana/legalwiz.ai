@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { BookOpenText, ListChecks, Scale } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { BookOpenText, Gavel, ListChecks, Scale } from "lucide-react";
 import { Badge } from "@workspace/vakilgenius-news/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/vakilgenius-news/components/ui/tabs";
 import { cn } from "@workspace/vakilgenius-news/lib/utils";
@@ -22,10 +22,10 @@ export type NewsBrief = {
   finalOrder: string[];
 };
 
-const VIEW_KEY = "vg-news-view";
 const VIEWS = [
   { id: "quick", label: "Quick read", icon: ListChecks },
-  { id: "lawyer", label: "For lawyers · sections & law", icon: Scale },
+  { id: "lawyer", label: "For lawyers", icon: Scale },
+  { id: "sections", label: "Sections & law", icon: Gavel },
   { id: "full", label: "Full story", icon: BookOpenText },
 ] as const;
 
@@ -105,15 +105,12 @@ export function StoryContent({ s }: { s: NewsStory & { brief: NewsBrief | null }
 }
 
 export function StoryViews({ s, brief }: { s: NewsStory; brief: NewsBrief }) {
-  const [view, setView] = useState<string>(() => {
-    try { const v = localStorage.getItem(VIEW_KEY); return VIEWS.some((x) => x.id === v) ? v! : "quick"; } catch { return "quick"; }
-  });
-  useEffect(() => { try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode */ } }, [view]);
+  const [view, setView] = useState<string>("quick");
   const L = brief.lawyer;
 
   return (
     <Tabs value={view} onValueChange={setView} className="mt-10">
-      <p className="mb-3 text-xs text-muted-foreground">Read it your way — your choice is remembered.</p>
+      <p className="mb-3 text-xs text-muted-foreground">Read it your way.</p>
       <div>
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 p-1">
           {VIEWS.map((v) => (
@@ -154,6 +151,11 @@ export function StoryViews({ s, brief }: { s: NewsStory; brief: NewsBrief }) {
             </ul>
           </Block>
         )}
+        <Block title="Final order"><Points items={brief.finalOrder} /></Block>
+        <Block title="Case details"><CaseDetails s={s} brief={brief} /></Block>
+      </TabsContent>
+
+      <TabsContent value="sections" className="mt-8">
         <Block title="Laws and sections the court applied">
           {brief.provisions.length ? (
             <>
@@ -185,8 +187,6 @@ export function StoryViews({ s, brief }: { s: NewsStory; brief: NewsBrief }) {
             </>
           ) : <p className="text-sm text-muted-foreground">The judgment does not turn on a specific section.</p>}
         </Block>
-        <Block title="Final order"><Points items={brief.finalOrder} /></Block>
-        <Block title="Case details"><CaseDetails s={s} brief={brief} /></Block>
       </TabsContent>
 
       <TabsContent value="full" className="mt-8">
