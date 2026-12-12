@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, count, desc, eq, ilike, isNotNull, or, type SQL } from "drizzle-orm";
-import { db, newsStoriesTable, type NewsStoryRow } from "@workspace/db";
+import { db, newsAudioTable, newsStoriesTable, type NewsStoryRow } from "@workspace/db";
 import { currentUser, intParam, isSuperAdmin } from "../lib/access";
 import { audit } from "../lib/audit";
 import { courtByKey, NEWS_HIGH_COURTS, NEWS_TOPICS, runNewsDesk, SUPREME_COURT } from "../lib/newsDesk";
@@ -11,7 +11,7 @@ export const newsPublicRouter: IRouter = Router();
 export const newsAdminRouter: IRouter = Router();
 
 type Card = Omit<NewsStoryRow, "body" | "tid" | "createdAt" | "brief"> & { readMinutes: number };
-type Full = NewsStoryRow & { readMinutes: number };
+type Full = NewsStoryRow & { readMinutes: number; hasAudio: boolean };
 
 const minutes = (body: string) => Math.max(2, Math.round(body.split(/\s+/).length / 200));
 const card = (s: NewsStoryRow): Card => {
@@ -89,6 +89,38 @@ newsPublicRouter.get("/news/law-firms", async (_req, res): Promise<void> => {
   res.json({ entries, stories: rows.filter((s) => s.brief?.counsel?.length).length });
 });
 
+/** The story's two-host conversation, streamed for listening on the page (inline, never as an attachment). */
+newsPublicRouter.get("/news/stories/:slug/audio", async (req, res): Promise<void> => {
+  const [row] = await db.select({ audio: newsAudioTable.audio }).from(newsAudioTable)
+    .innerJoin(newsStoriesTable, eq(newsStoriesTable.id, newsAudioTable.storyId))
+    .where(and(eq(newsStoriesTable.slug, String(req.params.slug)), visible));
+  if (!row) {
+    res.status(404).json({ error: "No audio for this story yet." });
+    return;
+  }
+  const buf = row.audio;
+  res.setHeader("Content-Type", "audio/mpeg");
+  res.setHeader("Content-Disposition", "inline");
+  res.setHeader("Accept-Ranges", "bytes");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  // Browsers seek with Range requests.
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+  if (m && (m[1] || m[2])) {
+    const start = m[1] ? Number(m[1]) : Math.max(0, buf.length - Number(m[2]));
+    const end = m[1] && m[2] ? Math.min(Number(m[2]), buf.length - 1) : buf.length - 1;
+    if (start >= buf.length || start > end) {
+      res.status(416).setHeader("Content-Range", `bytes */${buf.length}`).end();
+      return;
+    }
+    res.status(206).setHeader("Content-Range", `bytes ${start}-${end}/${buf.length}`);
+    res.setHeader("Content-Length", String(end - start + 1));
+    res.end(buf.subarray(start, end + 1));
+    return;
+  }
+  res.setHeader("Content-Length", String(buf.length));
+  res.end(buf);
+});
+
 newsPublicRouter.get("/news/stories/:slug", async (req, res): Promise<void> => {
   const [s] = await db.select().from(newsStoriesTable).where(and(eq(newsStoriesTable.slug, String(req.params.slug)), visible));
   if (!s) {
@@ -98,7 +130,8 @@ newsPublicRouter.get("/news/stories/:slug", async (req, res): Promise<void> => {
   const related = await db.select().from(newsStoriesTable)
     .where(and(visible, or(eq(newsStoriesTable.courtKey, s.courtKey), eq(newsStoriesTable.topic, s.topic))))
     .orderBy(...order).limit(5);
-  const full: Full = { ...s, readMinutes: minutes(s.body) };
+  const [a] = await db.select({ id: newsAudioTable.storyId }).from(newsAudioTable).where(eq(newsAudioTable.storyId, s.id));
+  const full: Full = { ...s, readMinutes: minutes(s.body), hasAudio: !!a };
   res.json({ story: full, related: related.filter((r) => r.id !== s.id).slice(0, 4).map(card) });
 });
 

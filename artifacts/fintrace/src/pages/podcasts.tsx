@@ -147,13 +147,13 @@ function Player({ e }: { e: PodcastEpisodeDetail }) {
     );
   }
   if (e.mediaUrl && e.mediaType === "video") {
-    return <video src={src(e.mediaUrl)!} poster={src(e.coverUrl) ?? undefined} controls preload="metadata" className="w-full aspect-video rounded-xl bg-black" data-testid="player-video" />;
+    return <video src={src(e.mediaUrl)!} poster={src(e.coverUrl) ?? undefined} controls controlsList="nodownload" disablePictureInPicture onContextMenu={(ev) => ev.preventDefault()} preload="metadata" className="w-full aspect-video rounded-xl bg-black" data-testid="player-video" />;
   }
   if (e.mediaUrl) {
     return (
       <div className="rounded-xl border bg-card overflow-hidden">
         <Cover e={e} className="rounded-none" />
-        <audio src={src(e.mediaUrl)!} controls preload="metadata" className="w-full p-3" data-testid="player-audio" />
+        <audio src={src(e.mediaUrl)!} controls controlsList="nodownload" onContextMenu={(ev) => ev.preventDefault()} preload="metadata" className="w-full p-3" data-testid="player-audio" />
       </div>
     );
   }

@@ -4,6 +4,7 @@ import { aiConfigured, completeJson } from "./ai";
 import { getKanoonDocument, kanoonConfigured, searchKanoon } from "./indianKanoon";
 import { logger } from "./logger";
 import { backfillCounsel, extractCounsel } from "./newsCounsel";
+import { backfillAudio } from "./newsAudio";
 
 /**
  * The news desk: picks the latest Supreme Court and High Court judgments from Indian Kanoon and has
@@ -347,6 +348,7 @@ async function doRun(): Promise<NewsDeskResult> {
     result.capReached = true;
     await backfillBriefs().catch((e) => logger.warn({ err: e }, "Point-wise views backfill failed"));
     await backfillCounsel().catch((e) => logger.warn({ err: e }, "Counsel backfill failed"));
+    await backfillAudio().catch((e) => logger.warn({ err: e }, "Story audio backfill failed"));
     result.message = "Today's limit of new stories is already reached.";
     return result;
   }
@@ -391,6 +393,7 @@ async function doRun(): Promise<NewsDeskResult> {
     logger.warn({ err: e }, "Point-wise views backfill failed");
   }
   await backfillCounsel().catch((e) => logger.warn({ err: e }, "Counsel backfill failed"));
+  await backfillAudio().catch((e) => logger.warn({ err: e }, "Story audio backfill failed"));
   result.message = `${result.written} new ${result.written === 1 ? "story" : "stories"} written${result.skipped ? `, ${result.skipped} judgments skipped as not reportable` : ""}${result.failed ? `, ${result.failed} could not be fetched` : ""}.`;
   logger.info(result, "News desk run finished");
   return result;

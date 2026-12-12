@@ -1,4 +1,6 @@
-import { boolean, date, index, jsonb, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, customType, date, index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 /**
  * vakilgenius News: public reports written by AI from real Indian Kanoon judgments (facts only).
@@ -68,5 +70,19 @@ export type NewsBrief = {
 };
 
 export type NewsCounsel = { name: string; firm: string | null; side: "petitioner" | "respondent" | "other"; senior: boolean; government: boolean };
+
+/**
+ * "Listen" audio for a story: a short conversation between two hosts (a woman and a man, Indian
+ * English voices) about the judgment. Kept in the database so it survives redeploys; streamed only,
+ * never offered as a download.
+ */
+export const newsAudioTable = pgTable("news_audio", {
+  storyId: integer("story_id").primaryKey().references(() => newsStoriesTable.id, { onDelete: "cascade" }),
+  /** MP3 bytes. */
+  audio: bytea("audio").notNull(),
+  /** The conversation that was spoken, turn by turn. */
+  script: jsonb("script").$type<{ speaker: "female" | "male"; text: string }[]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export type NewsStoryRow = typeof newsStoriesTable.$inferSelect;

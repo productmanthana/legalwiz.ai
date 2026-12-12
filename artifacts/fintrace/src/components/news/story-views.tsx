@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/vakilgenius
 import { cn } from "@workspace/vakilgenius-news/lib/utils";
 import { newsPhoto, photoAlt, type NewsStory } from "@/components/news/news-cards";
 import { CounselList, type NewsCounsel } from "@/components/news/counsel";
+import { StoryAudio } from "@/components/news/story-audio";
 
 export type NewsBrief = {
   keyPoints: string[];
@@ -93,10 +94,12 @@ function CaseDetails({ s, brief }: { s: NewsStory; brief: NewsBrief }) {
 }
 
 /** The story's reading body: takeaways + views when the AI brief exists, otherwise the plain report. */
-export function StoryContent({ s }: { s: NewsStory & { brief: NewsBrief | null } }) {
-  if (s.brief && s.brief.keyPoints.length > 0) return <><KeyTakeaways brief={s.brief} /><StoryViews s={s} brief={s.brief} /></>;
+export function StoryContent({ s }: { s: NewsStory & { brief: NewsBrief | null; hasAudio?: boolean } }) {
+  const audio = s.hasAudio ? <StoryAudio slug={s.slug} /> : null;
+  if (s.brief && s.brief.keyPoints.length > 0) return <>{audio}<KeyTakeaways brief={s.brief} /><StoryViews s={s} brief={s.brief} /></>;
   return (
     <>
+      {audio}
       <img src={newsPhoto(s.imageKey)} alt={photoAlt(s.imageKey)} className="mt-8 aspect-video w-full object-cover" />
       <p className="mt-2 text-xs text-muted-foreground">Representative photograph.</p>
       <div className="mt-8 space-y-5">
