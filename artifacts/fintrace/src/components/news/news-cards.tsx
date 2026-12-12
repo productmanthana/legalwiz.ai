@@ -98,17 +98,23 @@ export function TextStory({ s, kicker, size = "md" }: { s: NewsCard; kicker?: st
 /** Compact row with a thumbnail on the left, for side lists ("Across the courts", "Also from …"). */
 export function ThumbStory({ s, kicker }: { s: NewsCard; kicker?: string }) {
   return (
-    <article className="group flex min-w-0 items-start gap-3 border-b pb-5 last:border-b-0 last:pb-0" data-testid={`thumb-story-${s.id}`}>
-      <Link href={`/news/${s.slug}`} className="block w-24 shrink-0 overflow-hidden bg-muted sm:w-28" tabIndex={-1} aria-hidden="true">
-        <img src={newsPhoto(s.imageKey)} alt="" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
-      </Link>
-      <div className="min-w-0">
-        <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-primary">{kicker ?? s.court.replace(/ High Court$/, " HC")}</p>
-        <h3 className="mt-1 line-clamp-3 font-serif text-base font-medium leading-snug">
-          <Link href={`/news/${s.slug}`} className="hover:text-primary">{s.headline}</Link>
-        </h3>
-        <p className="mt-1.5 text-xs text-muted-foreground">{newsDate(s)}</p>
+    <article className="group min-w-0 border-b pb-5 last:border-b-0 last:pb-0" data-testid={`thumb-story-${s.id}`}>
+      <div className="flex min-w-0 items-start gap-3">
+        <Link href={`/news/${s.slug}`} className="block w-24 shrink-0 overflow-hidden bg-muted sm:w-28" tabIndex={-1} aria-hidden="true">
+          <img src={newsPhoto(s.imageKey)} alt="" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+        </Link>
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-primary">{kicker ?? s.court.replace(/ High Court$/, " HC")}</p>
+          <h3 className="mt-1 font-serif text-base font-medium leading-snug">
+            <Link href={`/news/${s.slug}`} className="hover:text-primary">{s.headline}</Link>
+          </h3>
+        </div>
       </div>
+      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{s.standfirst}</p>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span>{newsDate(s)}</span>
+        {s.outcome && <span className="rounded bg-secondary px-1.5 py-0.5 font-medium text-secondary-foreground">{s.outcome}</span>}
+      </p>
     </article>
   );
 }
