@@ -20,6 +20,7 @@ export const NEWS_NAV: { label: string; href: string }[] = [
   { label: "Family", href: "/news/topic/Family" },
   { label: "Service", href: "/news/topic/Service" },
   { label: "Consumer", href: "/news/topic/Consumer" },
+  { label: "Law Firms", href: "/news/law-firms" },
 ];
 
 /** The rest of the site, so visitors on the news pages can still reach it. */

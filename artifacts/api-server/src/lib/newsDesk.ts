@@ -3,6 +3,7 @@ import { db, newsSkippedTable, newsStoriesTable, type NewsBrief } from "@workspa
 import { aiConfigured, completeJson } from "./ai";
 import { getKanoonDocument, kanoonConfigured, searchKanoon } from "./indianKanoon";
 import { logger } from "./logger";
+import { backfillCounsel, extractCounsel } from "./newsCounsel";
 
 /**
  * The news desk: picks the latest Supreme Court and High Court judgments from Indian Kanoon and has
@@ -185,7 +186,10 @@ export async function writeBrief(storyId: number): Promise<boolean> {
   if (!s) return false;
   const { doc } = await getKanoonDocument(s.tid);
   type Raw = Record<string, unknown> & { plain?: Record<string, unknown>; lawyer?: Record<string, unknown> };
-  const out = await completeJson<Raw>(BRIEF_SYSTEM, `Court: ${s.court}\nCase title: ${s.judgmentTitle}\nDate: ${s.judgmentDate ?? "not stated"}\n\nJudgment text:\n${excerpt(doc.text)}`);
+  const [out, counsel] = await Promise.all([
+    completeJson<Raw>(BRIEF_SYSTEM, `Court: ${s.court}\nCase title: ${s.judgmentTitle}\nDate: ${s.judgmentDate ?? "not stated"}\n\nJudgment text:\n${excerpt(doc.text)}`),
+    extractCounsel(doc.text).catch((e) => { logger.warn({ err: e, id: s.id }, "News desk could not read a story's counsel"); return undefined; }),
+  ]);
   const plain = out.plain ?? {};
   const lawyer = out.lawyer ?? {};
   const text = normText(doc.text);
@@ -215,6 +219,7 @@ export async function writeBrief(storyId: number): Promise<boolean> {
     },
     provisions,
     finalOrder: list(out.finalOrder, 3),
+    ...(counsel ? { counsel } : {}),
   };
   if (!brief.keyPoints.length) return false;
   await db.update(newsStoriesTable).set({ brief }).where(eq(newsStoriesTable.id, s.id));
@@ -341,6 +346,7 @@ async function doRun(): Promise<NewsDeskResult> {
   if (budget <= 0) {
     result.capReached = true;
     await backfillBriefs().catch((e) => logger.warn({ err: e }, "Point-wise views backfill failed"));
+    await backfillCounsel().catch((e) => logger.warn({ err: e }, "Counsel backfill failed"));
     result.message = "Today's limit of new stories is already reached.";
     return result;
   }
@@ -384,6 +390,7 @@ async function doRun(): Promise<NewsDeskResult> {
   } catch (e) {
     logger.warn({ err: e }, "Point-wise views backfill failed");
   }
+  await backfillCounsel().catch((e) => logger.warn({ err: e }, "Counsel backfill failed"));
   result.message = `${result.written} new ${result.written === 1 ? "story" : "stories"} written${result.skipped ? `, ${result.skipped} judgments skipped as not reportable` : ""}${result.failed ? `, ${result.failed} could not be fetched` : ""}.`;
   logger.info(result, "News desk run finished");
   return result;

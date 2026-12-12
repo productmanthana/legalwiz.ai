@@ -37,6 +37,7 @@ import Briefs from "@/pages/briefs";
 import SettingsPage from "@/pages/settings";
 import { PodcastsPage, PodcastEpisodePage } from "@/pages/podcasts";
 import { NewsHomePage, NewsListPage, NewsStoryPage } from "@/pages/news";
+import { NewsLawFirmsPage } from "@/pages/news-law-firms";
 import PodcastsAdmin from "@/pages/podcasts-admin";
 import SecurityPage from "@/pages/security";
 import LegalNoticePage from "@/pages/legal-notice";
@@ -158,6 +159,7 @@ function AppRoutes() {
             <Route path="/news/court/:court">{() => <NewsListPage mode="court" />}</Route>
             <Route path="/news/topic/:topic">{() => <NewsListPage mode="topic" />}</Route>
             <Route path="/news/search">{() => <NewsListPage mode="search" />}</Route>
+            <Route path="/news/law-firms" component={NewsLawFirmsPage} />
             <Route path="/news/:slug" component={NewsStoryPage} />
             <Route path="/security" component={SecurityPage} />
             <Route path="/terms" component={LegalNoticePage} />

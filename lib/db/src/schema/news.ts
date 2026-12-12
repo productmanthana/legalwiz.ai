@@ -63,6 +63,10 @@ export type NewsBrief = {
   };
   provisions: { provision: string; act: string; how: string }[];
   finalOrder: string[];
+  /** Advocates who appeared, from the judgment's appearance lines (absent on stories written before it was collected). */
+  counsel?: NewsCounsel[];
 };
+
+export type NewsCounsel = { name: string; firm: string | null; side: "petitioner" | "respondent" | "other"; senior: boolean; government: boolean };
 
 export type NewsStoryRow = typeof newsStoriesTable.$inferSelect;

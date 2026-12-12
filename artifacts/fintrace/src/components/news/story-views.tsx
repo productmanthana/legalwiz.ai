@@ -4,6 +4,7 @@ import { Badge } from "@workspace/vakilgenius-news/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/vakilgenius-news/components/ui/tabs";
 import { cn } from "@workspace/vakilgenius-news/lib/utils";
 import { newsPhoto, photoAlt, type NewsStory } from "@/components/news/news-cards";
+import { CounselList, type NewsCounsel } from "@/components/news/counsel";
 
 export type NewsBrief = {
   keyPoints: string[];
@@ -20,6 +21,7 @@ export type NewsBrief = {
   };
   provisions: { provision: string; act: string; how: string }[];
   finalOrder: string[];
+  counsel?: NewsCounsel[];
 };
 
 const VIEWS = [
@@ -151,6 +153,7 @@ export function StoryViews({ s, brief }: { s: NewsStory; brief: NewsBrief }) {
             </ul>
           </Block>
         )}
+        {brief.counsel && brief.counsel.length > 0 && <Block title="Counsel who appeared"><CounselList counsel={brief.counsel} /></Block>}
         <Block title="Final order"><Points items={brief.finalOrder} /></Block>
         <Block title="Case details"><CaseDetails s={s} brief={brief} /></Block>
       </TabsContent>

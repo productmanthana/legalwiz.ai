@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, isNotNull, or, type SQL } from "drizzle-orm";
 import { db, newsStoriesTable, type NewsStoryRow } from "@workspace/db";
 import { currentUser, intParam, isSuperAdmin } from "../lib/access";
 import { audit } from "../lib/audit";
@@ -64,6 +64,29 @@ newsPublicRouter.get("/news/list", async (req, res): Promise<void> => {
   ]);
   const c = court && court !== "high-courts" ? courtByKey(court) : null;
   res.json({ stories: rows.map(card), total: Number(n?.n ?? 0), page, pageSize: 24, courtName: c?.name ?? (court === "high-courts" ? "High Courts" : null) });
+});
+
+/** Law Firms: firms and advocates who appeared in the judgments we report, each with their cases. */
+newsPublicRouter.get("/news/law-firms", async (_req, res): Promise<void> => {
+  const rows = await db.select().from(newsStoriesTable).where(and(visible, isNotNull(newsStoriesTable.brief))).orderBy(...order).limit(400);
+  type Entry = { key: string; name: string; kind: "firm" | "advocate"; senior: boolean; government: boolean; members: string[];
+    cases: { slug: string; headline: string; court: string; courtKey: string; judgmentDate: string | null; side: string; outcome: string | null }[] };
+  const map = new Map<string, Entry>();
+  const keyOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  for (const s of rows) for (const c of s.brief?.counsel ?? []) {
+    const kind = c.firm ? "firm" : "advocate";
+    const key = `${kind}-${keyOf(c.firm ?? c.name)}`;
+    const e: Entry = map.get(key) ?? { key, name: c.firm ?? c.name, kind, senior: false, government: false, members: [], cases: [] };
+    e.senior ||= c.senior;
+    e.government ||= c.government;
+    if (c.firm && !e.members.includes(c.name)) e.members.push(c.name);
+    if (!e.cases.some((x) => x.slug === s.slug)) {
+      e.cases.push({ slug: s.slug, headline: s.headline, court: s.court, courtKey: s.courtKey, judgmentDate: s.judgmentDate, side: c.side, outcome: s.outcome });
+    }
+    map.set(key, e);
+  }
+  const entries = [...map.values()].sort((a, b) => b.cases.length - a.cases.length || (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "firm" ? -1 : 1));
+  res.json({ entries, stories: rows.filter((s) => s.brief?.counsel?.length).length });
 });
 
 newsPublicRouter.get("/news/stories/:slug", async (req, res): Promise<void> => {
