@@ -82,7 +82,7 @@ newsPublicRouter.get("/news/list", async (req, res): Promise<void> => {
 newsPublicRouter.get("/news/law-firms", async (_req, res): Promise<void> => {
   const rows = await db.select().from(newsStoriesTable).where(and(visible, isNotNull(newsStoriesTable.brief))).orderBy(...order).limit(400);
   type Entry = { key: string; name: string; kind: "firm" | "advocate"; senior: boolean; government: boolean; members: string[];
-    cases: { slug: string; headline: string; court: string; courtKey: string; judgmentDate: string | null; side: string; outcome: string | null }[] };
+    cases: { slug: string; headline: string; court: string; courtKey: string; imageKey: string; judgmentDate: string | null; side: string; outcome: string | null }[] };
   const map = new Map<string, Entry>();
   const keyOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   for (const s of rows) for (const c of s.brief?.counsel ?? []) {
@@ -93,7 +93,7 @@ newsPublicRouter.get("/news/law-firms", async (_req, res): Promise<void> => {
     e.government ||= c.government;
     if (c.firm && !e.members.includes(c.name)) e.members.push(c.name);
     if (!e.cases.some((x) => x.slug === s.slug)) {
-      e.cases.push({ slug: s.slug, headline: s.headline, court: s.court, courtKey: s.courtKey, judgmentDate: s.judgmentDate, side: c.side, outcome: s.outcome });
+      e.cases.push({ slug: s.slug, headline: s.headline, court: s.court, courtKey: s.courtKey, imageKey: s.imageKey, judgmentDate: s.judgmentDate, side: c.side, outcome: s.outcome });
     }
     map.set(key, e);
   }

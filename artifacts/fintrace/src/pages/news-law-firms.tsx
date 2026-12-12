@@ -7,10 +7,10 @@ import { Button } from "@workspace/vakilgenius-news/components/ui/button";
 import { Input } from "@workspace/vakilgenius-news/components/ui/input";
 import { Skeleton } from "@workspace/vakilgenius-news/components/ui/skeleton";
 import { NewsLayout, useNewsTitle } from "@/components/news/news-layout";
-import { Empty, newsFetch } from "@/components/news/news-cards";
+import { Empty, newsFetch, newsPhoto } from "@/components/news/news-cards";
 import { counselName } from "@/components/news/counsel";
 
-type LawFirmCase = { slug: string; headline: string; court: string; courtKey: string; judgmentDate: string | null; side: string; outcome: string | null };
+type LawFirmCase = { slug: string; headline: string; court: string; courtKey: string; imageKey: string; judgmentDate: string | null; side: string; outcome: string | null };
 type LawFirmEntry = { key: string; name: string; kind: "firm" | "advocate"; senior: boolean; government: boolean; members: string[]; cases: LawFirmCase[] };
 
 const SIDE: Record<string, string> = { petitioner: "For the petitioner / appellant", respondent: "For the respondent", other: "Appeared" };
@@ -45,13 +45,18 @@ function EntryCard({ e }: { e: LawFirmEntry }) {
       )}
       <ul className="mt-4 divide-y border-t">
         {e.cases.map((c) => (
-          <li key={c.slug} className="py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">{c.court} · {fmtDate(c.judgmentDate)}</p>
-            <Link href={`/news/${c.slug}`} className="mt-1 block font-medium leading-snug hover:text-primary">{c.headline}</Link>
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span>{SIDE[c.side] ?? SIDE.other}</span>
-              {c.outcome && <span className="rounded bg-secondary px-1.5 py-0.5 font-medium text-secondary-foreground">{c.outcome}</span>}
-            </p>
+          <li key={c.slug} className="group flex gap-3 py-3">
+            <Link href={`/news/${c.slug}`} className="w-24 shrink-0 self-start overflow-hidden bg-muted" tabIndex={-1} aria-hidden="true">
+              <img src={newsPhoto(c.imageKey)} alt="" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+            </Link>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">{c.court} · {fmtDate(c.judgmentDate)}</p>
+              <Link href={`/news/${c.slug}`} className="mt-1 block font-medium leading-snug hover:text-primary">{c.headline}</Link>
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span>{SIDE[c.side] ?? SIDE.other}</span>
+                {c.outcome && <span className="rounded bg-secondary px-1.5 py-0.5 font-medium text-secondary-foreground">{c.outcome}</span>}
+              </p>
+            </div>
           </li>
         ))}
       </ul>
