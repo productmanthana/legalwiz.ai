@@ -4,7 +4,6 @@ import { ArrowRight } from "lucide-react";
 import { Badge } from "@workspace/vakilgenius-news/components/ui/badge";
 import { Skeleton } from "@workspace/vakilgenius-news/components/ui/skeleton";
 import { StoryContent, type NewsBrief } from "@/components/news/story-views";
-import { CompactStoryAudio } from "@/components/news/story-audio";
 import { newsDate, newsFetch, newsPhoto, photoAlt, type NewsStory } from "@/components/news/news-cards";
 
 /** One of the selected court's stories, read in full on the home page (same views as the story page). */
@@ -33,7 +32,6 @@ export function LeadStoryDetail({ slug, index, total }: { slug: string; index: n
             {s.outcome && <Badge variant="secondary">{s.outcome}</Badge>}
             {s.law && <span className="font-mono">{s.law}</span>}
           </div>
-          {s.hasAudio && <CompactStoryAudio slug={s.slug} className="text-primary" />}
         </div>
       </header>
       <div className="border-t px-6 pb-8 md:px-8 [&>aside:first-child]:mt-6">
